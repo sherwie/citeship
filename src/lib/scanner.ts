@@ -307,10 +307,10 @@ async function extractProfileWithGemini(
     };
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const configuredModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const candidateModels = Array.from(
+    new Set([configuredModel, "gemini-3.5-flash-lite", "gemini-2.5-flash"])
+  );
 
   const promptText = `You are an AI Search (GEO) analyst. Given the website copy for "${domain}", extract structured brand intelligence as STRICT JSON with NO markdown fences.
 
@@ -335,75 +335,85 @@ Rules:
 - Provide exactly 8 high-intent buyer prompts (mix of non-branded category queries, competitor alternatives, and comparisons).
 - Keep prompts natural, under 12 words each.`;
 
-  try {
-    const res = await fetchWithTimeout(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-          },
-        }),
-      },
-      12000
-    );
+  for (const model of candidateModels) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}`);
-    }
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+            },
+          }),
+        },
+        12000
+      );
 
-    const data = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = safeJsonParse<Partial<ExtractedBrandProfile>>(rawText);
-
-    if (
-      parsed &&
-      parsed.brand_name &&
-      parsed.niche &&
-      Array.isArray(parsed.competitors) &&
-      parsed.competitors.length >= 1 &&
-      Array.isArray(parsed.prompts) &&
-      parsed.prompts.length >= 4
-    ) {
-      const normalizedPrompts = parsed.prompts.slice(0, 10).map((item) => {
-        const intentValue = item?.intent;
-        const validIntent: PromptAuditItem["intent"] =
-          intentValue === "comparison" ||
-          intentValue === "best-of" ||
-          intentValue === "alternative" ||
-          intentValue === "problem-solution"
-            ? intentValue
-            : "best-of";
-        return {
-          prompt: String(item?.prompt || "").trim(),
-          intent: validIntent,
-        };
-      }).filter((p) => p.prompt.length > 4);
-
-      if (normalizedPrompts.length >= 4) {
-        return {
-          mode: "live",
-          profile: {
-            brand_name: String(parsed.brand_name).trim(),
-            niche: String(parsed.niche).trim(),
-            tagline: String(parsed.tagline || metaDescription || parsed.niche).trim(),
-            competitors: parsed.competitors.slice(0, 3).map((c) => String(c).trim()),
-            prompts: normalizedPrompts,
-          },
-        };
+      if (!res.ok) {
+        if (res.status === 404) continue;
+        throw new Error(`Gemini HTTP ${res.status}`);
       }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = safeJsonParse<Partial<ExtractedBrandProfile>>(rawText);
+
+      if (
+        parsed &&
+        parsed.brand_name &&
+        parsed.niche &&
+        Array.isArray(parsed.competitors) &&
+        parsed.competitors.length >= 1 &&
+        Array.isArray(parsed.prompts) &&
+        parsed.prompts.length >= 4
+      ) {
+        const normalizedPrompts = parsed.prompts
+          .slice(0, 10)
+          .map((item) => {
+            const intentValue = item?.intent;
+            const validIntent: PromptAuditItem["intent"] =
+              intentValue === "comparison" ||
+              intentValue === "best-of" ||
+              intentValue === "alternative" ||
+              intentValue === "problem-solution"
+                ? intentValue
+                : "best-of";
+            return {
+              prompt: String(item?.prompt || "").trim(),
+              intent: validIntent,
+            };
+          })
+          .filter((p) => p.prompt.length > 4);
+
+        if (normalizedPrompts.length >= 4) {
+          return {
+            mode: "live",
+            profile: {
+              brand_name: String(parsed.brand_name).trim(),
+              niche: String(parsed.niche).trim(),
+              tagline: String(parsed.tagline || metaDescription || parsed.niche).trim(),
+              competitors: parsed.competitors.slice(0, 3).map((c) => String(c).trim()),
+              prompts: normalizedPrompts,
+            },
+          };
+        }
+      }
+    } catch {
+      // Try next candidate model or fall back below
     }
-  } catch {
-    // Graceful fallback below
   }
 
   return {
@@ -697,6 +707,90 @@ async function fetchMonidSocialFootprint(
   }
 
   if (!anyLive) {
+    // Live fallback using Tavily site-scoped Reddit & YouTube searches when available
+    const tavilyKey = process.env.TAVILY_API_KEY;
+    if (tavilyKey) {
+      const [tReddit, tYoutube] = await Promise.allSettled([
+        fetchWithTimeout(
+          "https://api.tavily.com/search",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              api_key: tavilyKey,
+              query: `"${brandName}" OR "${domain}"`,
+              include_domains: ["reddit.com"],
+              search_depth: "basic",
+              max_results: 10,
+            }),
+          },
+          8000
+        ),
+        fetchWithTimeout(
+          "https://api.tavily.com/search",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              api_key: tavilyKey,
+              query: `"${brandName}" OR "${domain}"`,
+              include_domains: ["youtube.com"],
+              search_depth: "basic",
+              max_results: 10,
+            }),
+          },
+          8000
+        ),
+      ]);
+
+      let rSamples: SocialMentionSample[] = [];
+      let ySamples: SocialMentionSample[] = [];
+      let rCount = 0;
+      let yCount = 0;
+
+      if (tReddit.status === "fulfilled" && tReddit.value.ok) {
+        const data = (await tReddit.value.json()) as {
+          results?: Array<{ title?: string; url?: string }>;
+        };
+        const rows = data.results || [];
+        rCount = rows.length;
+        rSamples = rows.slice(0, 3).map((r) => {
+          const subMatch = (r.url || "").match(/reddit\.com\/r\/([^/]+)/i);
+          return {
+            title: (r.title || "Reddit thread").slice(0, 110),
+            url: r.url || "https://reddit.com",
+            source: "reddit",
+            meta: subMatch?.[1] ? `r/${subMatch[1]}` : "reddit",
+          };
+        });
+      }
+
+      if (tYoutube.status === "fulfilled" && tYoutube.value.ok) {
+        const data = (await tYoutube.value.json()) as {
+          results?: Array<{ title?: string; url?: string }>;
+        };
+        const rows = data.results || [];
+        yCount = rows.length;
+        ySamples = rows.slice(0, 3).map((r) => ({
+          title: (r.title || "YouTube video").slice(0, 110),
+          url: r.url || "https://youtube.com",
+          source: "youtube",
+          meta: "YouTube",
+        }));
+      }
+
+      if (rCount > 0 || yCount > 0) {
+        return {
+          redditMentions: rCount,
+          youtubeMentions: yCount,
+          redditSamples: rSamples,
+          youtubeSamples: ySamples,
+          mode: "live",
+          note: "Live Reddit & YouTube signals indexed via Tavily (Monid /free endpoint returned 404).",
+        };
+      }
+    }
+
     return {
       redditMentions: 0,
       youtubeMentions: 0,
