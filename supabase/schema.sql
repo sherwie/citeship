@@ -1,6 +1,6 @@
 -- ============================================================================
 -- CiteShip Supabase Postgres Schema
--- Tables: profiles, scans, pr_runs, crawler_hits (with Row Level Security)
+-- Tables: profiles, scans, pr_runs, crawler_hits, benchmark_insights (with RLS)
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -38,8 +38,11 @@ create table if not exists public.scans (
   social_footprint jsonb not null default '{}'::jsonb,
   prompt_results jsonb not null default '[]'::jsonb,
   data_sources jsonb not null default '{}'::jsonb,
+  scan_payload jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.scans add column if not exists scan_payload jsonb;
 
 create index if not exists idx_scans_domain on public.scans (domain);
 create index if not exists idx_scans_user_id on public.scans (user_id);
@@ -146,3 +149,33 @@ create policy "Users can view their own crawler hits"
 create policy "Users can insert their own crawler hits"
   on public.crawler_hits for insert
   with check (auth.uid() = user_id);
+
+-- ----------------------------------------------------------------------------
+-- 5. benchmark_insights (daily self-learning GEO signal lift snapshots)
+-- ----------------------------------------------------------------------------
+create table if not exists public.benchmark_insights (
+  id uuid primary key default gen_random_uuid(),
+  snapshot_date date not null unique default current_date,
+  sample_scans integer not null default 0,
+  sample_pr_runs integer not null default 0,
+  avg_visibility_score numeric(5,2) not null default 0,
+  signal_deltas jsonb not null default '{}'::jsonb,
+  top_cited_domains jsonb not null default '[]'::jsonb,
+  insights jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_benchmark_insights_snapshot_date
+  on public.benchmark_insights (snapshot_date desc);
+
+drop trigger if exists set_benchmark_insights_updated_at on public.benchmark_insights;
+create trigger set_benchmark_insights_updated_at
+  before update on public.benchmark_insights
+  for each row execute function public.handle_updated_at();
+
+alter table public.benchmark_insights enable row level security;
+
+create policy "Benchmark insights are readable by everyone"
+  on public.benchmark_insights for select
+  using (true);

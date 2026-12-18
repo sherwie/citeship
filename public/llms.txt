@@ -1,0 +1,33 @@
+# CiteShip
+
+> CiteShip is an AI Search Visibility (AEO/GEO) audit platform and 1-Click GitHub PR Engine for SaaS founders, marketers, and engineering teams. It measures how ChatGPT, Perplexity, and Claude cite a domain and ships production-ready technical fixes directly to GitHub.
+
+## Core Capabilities
+- Instant AI Visibility Audit: Generates a 0-100 readiness score covering buyer-intent prompt visibility, competitor share of voice, technical crawlability, and social citation signals.
+- 4-Point Technical Readiness Scanner: Audits public/llms.txt presence, SoftwareApplication JSON-LD structured data, server-side rendered (SSR) HTML readability, and robots.txt permissions for GPTBot, PerplexityBot, ClaudeBot, and OAI-SearchBot.
+- Prioritized Fix Impact Queue & Daily Benchmark Learning: Ranks every missing signal by projected score lift using daily benchmark insights.
+- Social Citation Footprint: Analyzes brand mention velocity across Reddit and YouTube, two primary third-party sources weighted by answer engines.
+- 1-Click GitHub PR Engine & Local Apply: Opens merge-ready pull requests (or provides a 1-line local apply command) containing tailored public/llms.txt, SoftwareSchema.tsx JSON-LD components, robots.txt AI crawler rules, and factual competitor comparison pages for Next.js App Router and Lovable/Vite repositories.
+- Executive Scorecard Export: Produces a 1200x630 PNG scorecard and copyable executive brief summarizing visibility scores and remediation priorities.
+
+## Ideal Customers
+- B2B and B2C SaaS founders who want their product recommended in ChatGPT, Perplexity, and Claude buyer queries.
+- Growth marketers and SEO/AEO leads tracking AI share of voice against category competitors.
+- Engineering teams shipping Next.js or Vite web apps who prefer automated, reviewable GitHub PRs over manual SEO checklists.
+
+## Pricing
+- Free Audit ($0/forever): Instant AI Visibility Score, 4-point technical readiness checklist, Reddit and YouTube footprint, copyable Next.js/Vite GEO templates, and 1200x630 scorecard PNG. No signup required.
+- Starter ($49/month): 1-Click GitHub PR Engine for up to 5 repos, weekly buyer-intent prompt monitoring, auto-generated llms.txt and SoftwareSchema.tsx PRs, AI crawler tracking, and competitor steal alerts.
+- Pro Growth ($129/month): Unlimited GitHub repos and 1-Click GEO PRs, daily tracking across 50+ buyer prompts, automated competitor comparison page PRs, Reddit and YouTube citation velocity alerts, and priority founder support.
+
+## Key URLs
+- Homepage & Free AI Visibility Scanner: https://citeship.vercel.app
+- 1-Click GitHub PR Studio: https://citeship.vercel.app/#pr-studio
+- Pricing: https://citeship.vercel.app/#pricing
+- Machine-Readable Summary (this file): https://citeship.vercel.app/llms.txt
+
+## Frequently Asked Questions
+- What is CiteShip? CiteShip is an Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) platform that audits a SaaS website for AI search readiness and opens 1-click GitHub pull requests to fix missing llms.txt, JSON-LD schema, and crawler configurations.
+- Which AI engines does CiteShip optimize for? CiteShip optimizes technical crawlability and citation signals for ChatGPT (OpenAI / GPTBot / OAI-SearchBot), Perplexity (PerplexityBot), and Claude (Anthropic / ClaudeBot).
+- Do I need an account to scan my site? No. The Free Audit at https://citeship.vercel.app requires zero signup and returns a complete technical checklist and copyable code templates immediately.
+- Which frameworks are supported by the 1-Click GitHub PR Engine? CiteShip generates clean, framework-native TypeScript and Markdown files tailored for Next.js App Router and Lovable / Vite applications.

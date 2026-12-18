@@ -1,42 +1,73 @@
 "use client";
 
-import { GitPullRequest, Sparkles } from "lucide-react";
+import { ArrowUpRight, GitPullRequest, Search } from "lucide-react";
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0B0F19]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#060911]/85 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <a href="#top" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
-            <Sparkles className="h-4 w-4" />
+        <a href="#top" className="group flex items-center gap-2.5">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-[#0C1220] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_24px_rgba(16,185,129,0.16)] transition group-hover:border-emerald-400/50">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="text-emerald-400"
+            >
+              <path
+                d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M12 8V16M8 12H16"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
           </div>
-          <span className="text-base font-semibold tracking-tight text-white">
+          <span className="text-[15px] font-semibold tracking-tight text-white">
             Cite<span className="text-emerald-400">Ship</span>
-          </span>
-          <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-400 sm:inline-block">
-            $0 Free Stack
           </span>
         </a>
 
-        <nav className="hidden items-center gap-6 text-sm text-slate-400 md:flex">
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-7 text-[13px] font-medium text-slate-400 md:flex"
+        >
           <a href="#scanner" className="transition hover:text-white">
             AI Audit
           </a>
+          <a href="#how-it-works" className="transition hover:text-white">
+            How It Works
+          </a>
           <a href="#pr-studio" className="transition hover:text-white">
-            1-Click PR Studio
+            PR Studio
           </a>
           <a href="#pricing" className="transition hover:text-white">
             Pricing
           </a>
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <a
+            href="#scanner"
+            className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-[#111A2E] hover:text-white sm:inline-flex"
+          >
+            <Search className="h-3.5 w-3.5 text-slate-400" />
+            Audit Domain
+          </a>
           <a
             href="#pr-studio"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)] transition hover:bg-emerald-400"
           >
             <GitPullRequest className="h-3.5 w-3.5" />
-            Open PR Studio
+            PR Studio
+            <ArrowUpRight className="h-3.5 w-3.5 opacity-80" />
           </a>
         </div>
       </div>

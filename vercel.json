@@ -6,6 +6,15 @@
     },
     "src/app/api/generate-pr/route.ts": {
       "maxDuration": 60
+    },
+    "src/app/api/cron/learn/route.ts": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/learn",
+      "schedule": "0 4 * * *"
+    }
+  ]
 }

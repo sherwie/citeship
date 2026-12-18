@@ -25,6 +25,43 @@ const generatePrSchema = z.object({
   tagline: z.string().trim().min(2),
   competitors: z.array(z.string().trim().min(1)).default([]),
   prompts: z.array(z.string().trim().min(1)).optional(),
+  coreFeatures: z.array(z.string().trim().min(1)).optional(),
+  targetAudience: z.string().trim().optional(),
+  integrations: z.array(z.string().trim().min(1)).optional(),
+  applicationCategory: z.string().trim().optional(),
+  pricingSummary: z
+    .object({
+      model: z.string().trim().min(1),
+      startingPrice: z.string().trim().nullable(),
+      currency: z.string().trim().min(1),
+    })
+    .optional(),
+  verifiedLinks: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1),
+        url: z.string().trim().min(1),
+      })
+    )
+    .optional(),
+  socialLinks: z.array(z.string().trim().min(1)).optional(),
+  comparisonMatrix: z
+    .array(
+      z.object({
+        criterion: z.string().trim().min(1),
+        ours: z.string().trim().min(1),
+        theirs: z.string().trim().min(1),
+      })
+    )
+    .optional(),
+  faqs: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1),
+        answer: z.string().trim().min(1),
+      })
+    )
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -92,6 +129,15 @@ export async function POST(request: Request) {
         competitors: data.competitors,
         prompts: data.prompts,
         existingRobotsTxt,
+        coreFeatures: data.coreFeatures,
+        targetAudience: data.targetAudience,
+        integrations: data.integrations,
+        applicationCategory: data.applicationCategory,
+        pricingSummary: data.pricingSummary,
+        verifiedLinks: data.verifiedLinks,
+        socialLinks: data.socialLinks,
+        comparisonMatrix: data.comparisonMatrix,
+        faqs: data.faqs,
       },
       data.framework
     );

@@ -61,6 +61,44 @@ export interface ScanDataSources {
   supabaseLogged: boolean;
 }
 
+export interface PricingSummary {
+  model: string;
+  startingPrice: string | null;
+  currency: string;
+}
+
+export interface VerifiedLink {
+  label: string;
+  url: string;
+}
+
+export interface ComparisonRow {
+  criterion: string;
+  ours: string;
+  theirs: string;
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface CompetitorShareItem {
+  name: string;
+  percentage: number;
+  wins: number;
+  isBrand?: boolean;
+}
+
+export interface FixPriorityItem {
+  id: string;
+  title: string;
+  impactPoints: number;
+  effort: "1-Click PR" | "Quick Win" | "Content";
+  description: string;
+  status: "todo" | "done";
+}
+
 export interface ScanResult {
   id: string;
   domain: string;
@@ -70,6 +108,15 @@ export interface ScanResult {
   niche: string;
   tagline: string;
   competitors: string[];
+  coreFeatures: string[];
+  targetAudience: string;
+  integrations: string[];
+  applicationCategory: string;
+  pricingSummary: PricingSummary;
+  verifiedLinks: VerifiedLink[];
+  socialLinks: string[];
+  comparisonMatrix: ComparisonRow[];
+  faqs: FaqItem[];
   visibilityScore: number;
   statusBadge: VisibilityStatus;
   scoreBreakdown: {
@@ -80,6 +127,11 @@ export interface ScanResult {
   technicalReadiness: TechnicalReadiness;
   socialFootprint: SocialFootprint;
   promptAudit: PromptAuditItem[];
+  competitorShareOfVoice: CompetitorShareItem[];
+  fixPriorityQueue: FixPriorityItem[];
+  projectedScoreAfterPr: number;
+  cached: boolean;
+  learnedInsights: string[];
   dataSources: ScanDataSources;
 }
 
@@ -103,6 +155,15 @@ export interface GeneratePrRequest {
   tagline: string;
   competitors: string[];
   prompts?: string[];
+  coreFeatures?: string[];
+  targetAudience?: string;
+  integrations?: string[];
+  applicationCategory?: string;
+  pricingSummary?: PricingSummary;
+  verifiedLinks?: VerifiedLink[];
+  socialLinks?: string[];
+  comparisonMatrix?: ComparisonRow[];
+  faqs?: FaqItem[];
 }
 
 export interface GeneratePrResponse {

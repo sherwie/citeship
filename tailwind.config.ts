@@ -9,9 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "#0B0F19",
-        surface: "#111827",
-        "surface-elevated": "#161F33",
+        canvas: "#060911",
+        surface: "#0C1220",
+        "surface-elevated": "#111A2E",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
