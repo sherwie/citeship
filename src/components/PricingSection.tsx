@@ -156,7 +156,7 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
               "Benchmarks ChatGPT, Perplexity, and Claude against 3 competitors",
               "Ships ready-to-merge PRs (JSON-LD schema, structured comparison pages, llms.txt, entity fixes)",
               "AI crawler access rules (GPTBot, PerplexityBot, ClaudeBot)",
-              "Executive Loom walkthrough + post-merge verification",
+              "Auto-generated HD teardown video + post-merge verification scan",
             ].map((feat) => (
               <li key={feat} className="flex items-start gap-2">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />

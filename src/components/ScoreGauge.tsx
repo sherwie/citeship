@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  Share2,
+  Video,
   GitPullRequest,
   Layers,
   TrendingUp,
@@ -298,8 +298,8 @@ export function ScoreGauge({
             onClick={onOpenShare}
             className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/[0.1] bg-[#111A2E] px-4 py-2.5 text-xs font-medium text-slate-100 transition hover:border-white/20 hover:bg-[#16223B]"
           >
-            <Share2 className="h-3.5 w-3.5 text-emerald-400" />
-            Outbound Kit &amp; Scorecard
+            <Video className="h-3.5 w-3.5 text-emerald-400" />
+            Generate Video &amp; Outbound Kit
           </button>
           <button
             type="button"

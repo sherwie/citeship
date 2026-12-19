@@ -11,8 +11,11 @@ import {
   Mail,
   Video,
   User,
+  Image as ImageIcon,
+  MessageSquare,
 } from "lucide-react";
 import { type ScanResult } from "@/types/scan";
+import { TeardownVideoStudio } from "@/components/TeardownVideoStudio";
 
 interface ViralScorecardModalProps {
   scan: ScanResult;
@@ -20,7 +23,8 @@ interface ViralScorecardModalProps {
   onClose: () => void;
 }
 
-type KitTab = "dm" | "loom" | "x" | "reddit";
+type KitTab = "dm" | "followup" | "x" | "reddit";
+type MediaMode = "video" | "scorecard";
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -51,6 +55,7 @@ export function ViralScorecardModal({
   onClose,
 }: ViralScorecardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mediaMode, setMediaMode] = useState<MediaMode>("video");
   const [postTab, setPostTab] = useState<KitTab>("dm");
   const [prospectFirstName, setProspectFirstName] = useState("");
   const [origin, setOrigin] = useState("https://citemerge.com");
@@ -102,32 +107,14 @@ export function ViralScorecardModal({
   const dmMessageText = [
     `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. They recommended ${compA} and ${compB}, and skipped ${scan.brandName}.`,
     `I ran a quick technical GEO scan on your docs/site and found ${gapCount} concrete schema/citation gaps causing it.`,
-    `Recorded a 90-second breakdown and drafted the exact GitHub PR fix here: ${teardownUrl}`,
+    `Generated a 24-second AI visibility teardown video and drafted the exact GitHub PR fix here: ${teardownUrl}`,
     `Happy to send over the PR for free, or walk through fixing your top 10 buyer prompts next week.`,
   ].join("\n");
 
-  const loomBeats = [
-    {
-      time: "0:00 - 0:15 | Hook",
-      script: `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today, and both engines recommended ${compA} and ${compB} instead of ${scan.brandName}. Here is what is happening under the hood.`,
-    },
-    {
-      time: "0:15 - 0:45 | Technical Gaps",
-      script: `On this live teardown (${teardownUrl}), ${scan.brandName} scores ${scan.visibilityScore}/100 across buyer prompts and technical crawlability. Right now I found ${gapCount} concrete schema and citation gaps (${scan.technicalReadiness.passedCount}/4 technical checks passing), which is why AI engines default to ${compA} and ${compB}.`,
-    },
-    {
-      time: "0:45 - 1:15 | GitHub PR Fix",
-      script: `To save your engineering team time, I already drafted the exact GitHub PR diff right inside the studio: public/llms.txt, AI crawler rules, SoftwareApplication + FAQPage JSON-LD, and a factual comparison page targeting ${compA}. Merging those brings the projected score to ${scan.projectedScoreAfterPr}/100.`,
-    },
-    {
-      time: "1:15 - 1:30 | Soft CTA",
-      script: `Feel free to copy the sample diff straight from ${teardownUrl} and ship it yourselves. If you want me to handle the full 7-day sprint across your top 10 buyer prompts, just reply and we can map it out.`,
-    },
-  ];
-
-  const loomScriptText = loomBeats
-    .map((beat) => `${beat.time}\n${beat.script}`)
-    .join("\n\n");
+  const videoFollowUpText = [
+    `Hey ${prospectName}, quick bump in case the 24-second AI visibility teardown video (${compA} vs ${scan.brandName}) got buried.`,
+    `The sample GitHub PR diff is still free to grab here whenever your team wants to ship it: ${teardownUrl}`,
+  ].join("\n\n");
 
   const xPostText = `Just ran an AI Search visibility teardown on ${scan.domain} with CiteMerge:
 
@@ -161,7 +148,7 @@ ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr
 Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teardownUrl}`;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || mediaMode !== "scorecard") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -493,7 +480,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     ctx.font = "600 15px Inter, system-ui, sans-serif";
     ctx.fillText(displayHost, W - 64, 572);
     ctx.textAlign = "left";
-  }, [open, scan, citedCount, totalPrompts, prLift, compA, displayHost]);
+  }, [open, mediaMode, scan, citedCount, totalPrompts, prLift, compA, displayHost]);
 
   if (!open) return null;
 
@@ -521,7 +508,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
 
   const getActiveText = () => {
     if (postTab === "dm") return dmMessageText;
-    if (postTab === "loom") return loomScriptText;
+    if (postTab === "followup") return videoFollowUpText;
     if (postTab === "x") return xPostText;
     return redditPostText;
   };
@@ -535,8 +522,8 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
   const copyButtonLabel =
     postTab === "dm"
       ? "Copy 4-Line Message"
-      : postTab === "loom"
-      ? "Copy Loom Script"
+      : postTab === "followup"
+      ? "Copy Follow-Up"
       : "Copy Post Text";
 
   return (
@@ -614,182 +601,212 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
           </div>
         </div>
 
-        {/* Main Split Layout: Outbound Script Panel + 1200x630 PNG Preview */}
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Copyable Script Panel (Left / Primary) */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap rounded-lg border border-white/[0.08] bg-[#0C1220] p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPostTab("dm");
-                    setCopiedPost(false);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                    postTab === "dm"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <Mail className="h-3 w-3" />
-                  4-Line DM / Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPostTab("loom");
-                    setCopiedPost(false);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                    postTab === "loom"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <Video className="h-3 w-3" />
-                  90s Loom Script
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPostTab("x");
-                    setCopiedPost(false);
-                  }}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
-                    postTab === "x"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  X / Twitter
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPostTab("reddit");
-                    setCopiedPost(false);
-                  }}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
-                    postTab === "reddit"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Reddit
-                </button>
-              </div>
+        {/* Top-Level Media Switch */}
+        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0C1220]/90 p-1.5">
+          <button
+            type="button"
+            onClick={() => setMediaMode("video")}
+            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+              mediaMode === "video"
+                ? "bg-emerald-500 text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.28)]"
+                : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+            }`}
+          >
+            <Video className="h-4 w-4" />
+            HD Teardown Video (24s)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMediaMode("scorecard")}
+            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+              mediaMode === "scorecard"
+                ? "bg-emerald-500 text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.28)]"
+                : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+            }`}
+          >
+            <ImageIcon className="h-4 w-4" />
+            Static Scorecard (1200x630 PNG)
+          </button>
+        </div>
 
-              <button
-                type="button"
-                onClick={handleCopyPost}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.12] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-              >
-                {copiedPost ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    {copyButtonLabel}
-                  </>
-                )}
-              </button>
-            </div>
-
-            {postTab === "dm" && (
-              <div className="mt-3 space-y-3">
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2">
-                  <div className="min-w-0 text-xs">
-                    <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                      Subject
-                    </span>
-                    <span className="font-medium text-white">{subjectLine}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopySubject}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-[#111A2E] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-[#16223B]"
-                  >
-                    {copiedSubject ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-400" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        Copy
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
-                  {dmMessageText}
-                </pre>
-              </div>
-            )}
-
-            {postTab === "loom" && (
-              <div className="mt-3 space-y-2.5">
-                {loomBeats.map((beat) => (
-                  <div
-                    key={beat.time}
-                    className="rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3"
-                  >
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                      {beat.time}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                      {beat.script}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {(postTab === "x" || postTab === "reddit") && (
-              <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-relaxed text-slate-200">
-                {postTab === "x" ? xPostText : redditPostText}
-              </pre>
-            )}
-          </div>
-
-          {/* 1200x630 PNG Preview (Right) */}
-          <div className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-white">
-                  1200x630 Scorecard Preview
-                </p>
-                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                  PNG
-                </span>
-              </div>
-              <div className="mt-3 overflow-hidden rounded-lg border border-white/[0.1] bg-[#060911]">
+        {/* Media Stage: HD Video Studio (Default) or Static 1200x630 PNG */}
+        <div className="mt-4">
+          {mediaMode === "video" ? (
+            <TeardownVideoStudio
+              scan={scan}
+              prospectName={prospectName}
+              teardownUrl={teardownUrl}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 md:grid-cols-12 md:items-center">
+              <div className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#060911] md:col-span-8">
                 <canvas
                   ref={canvasRef}
-                  className="h-auto w-full"
+                  className="block h-auto w-full"
                   style={{ aspectRatio: "1200 / 630" }}
                 />
               </div>
-              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
-                Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your outbound email, LinkedIn DM, X post, or Loom thumbnail.
-              </p>
+              <div className="flex flex-col justify-between gap-4 md:col-span-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-white">
+                      1200x630 Scorecard Preview
+                    </p>
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                      PNG
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                    Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your outbound email, LinkedIn DM, X post, or video thumbnail.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+                >
+                  <Download className="h-4 w-4" />
+                  Download 1200x630 PNG
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Copyable Outbound Script Panel */}
+        <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap rounded-lg border border-white/[0.08] bg-[#0C1220] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setPostTab("dm");
+                  setCopiedPost(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                  postTab === "dm"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Mail className="h-3 w-3" />
+                4-Line DM / Email
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPostTab("followup");
+                  setCopiedPost(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                  postTab === "followup"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <MessageSquare className="h-3 w-3" />
+                Video Follow-Up
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPostTab("x");
+                  setCopiedPost(false);
+                }}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  postTab === "x"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                X / Twitter
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPostTab("reddit");
+                  setCopiedPost(false);
+                }}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  postTab === "reddit"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Reddit
+              </button>
             </div>
 
             <button
               type="button"
-              onClick={handleDownloadPng}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              onClick={handleCopyPost}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.12] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
             >
-              <Download className="h-4 w-4" />
-              Download 1200x630 PNG
+              {copiedPost ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  {copyButtonLabel}
+                </>
+              )}
             </button>
           </div>
+
+          {postTab === "dm" && (
+            <div className="mt-3 space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2">
+                <div className="min-w-0 text-xs">
+                  <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Subject
+                  </span>
+                  <span className="font-medium text-white">{subjectLine}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopySubject}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-[#111A2E] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-[#16223B]"
+                >
+                  {copiedSubject ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
+                {dmMessageText}
+              </pre>
+            </div>
+          )}
+
+          {postTab === "followup" && (
+            <div className="mt-3 space-y-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                3-Day Bump | LinkedIn DM or Email Reply
+              </p>
+              <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
+                {videoFollowUpText}
+              </pre>
+            </div>
+          )}
+
+          {(postTab === "x" || postTab === "reddit") && (
+            <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-relaxed text-slate-200">
+              {postTab === "x" ? xPostText : redditPostText}
+            </pre>
+          )}
         </div>
       </div>
     </div>
