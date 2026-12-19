@@ -2,11 +2,17 @@
 
 This memory file tracks what works across product design, AEO/GEO engineering, B2B positioning, and outbound conversion so every iteration compounds.
 
-## 2026-12-19: CiteMerge Rebrand & B2B Productized Sprint Pivot Learnings
-- **Brand Collision Avoidance**: `citeship.com` is an existing live GEO monitoring SaaS. Rebranded cleanly to **CiteMerge** (`citemerge.com` / `citemerge.io`), which has zero live GEO/AI Search SaaS competitors and highlights the core moat (merging real GitHub PRs to earn AI citations).
-- **Business Model Leverage**: Competing on `$29-$49/mo` cold self-serve SaaS against Profound, Ahrefs, and Semrush burns months. Using the live scanner + PR Diff generator as a **Trojan Horse B2B Lead Magnet** to sell fixed-scope sprints (**Sprint A: $1,500 / 7 days** GEO Audit + GitHub PR Implementation; **Sprint B: $2,500 / 14 days** HubSpot + Clay AI Outbound & Data Hygiene Overhaul) with 50% upfront / 50% on delivery unlocks immediate B2B revenue.
-- **Zero-Friction Outbound Workflow**: Every scan now updates the browser URL to `/?domain=<target>` so prospects receive a personalized live teardown link, paired with a 1-click **Outbound Teardown Kit** (4-line LinkedIn DM / Cold Email, timed 90-second Loom teleprompter script, unified GitHub PR Diff tab, and 1200x630 PNG scorecard).
-- **Zero-Setup Stripe Deposits**: `POST /api/stripe/checkout` supports optional `STRIPE_PRICE_SPRINT_A`/`B` IDs, 1-click `NEXT_PUBLIC_STRIPE_LINK_SPRINT_A`/`B` Payment Links, inline `price_data` fallback (works with only `STRIPE_SECRET_KEY`), and EU/international Wise/Revolut Business invoice requests.
+## 2026-12-19 (Night): 2026/2027 Empirical Market & Competitor Research Learnings
+- **Market Window Confirmed**: Pure-play GEO trackers consolidated heavily in 2026 (Profound at $36K/yr enterprise-only, Semrush acquired by Adobe for $1.9B, AthenaHQ by Bloomreach, Otterly by team.blue, Scrunch by Sitecore). A real **$1,500-$3,000 fixed-outcome vacuum** exists for seed-to-Series B SaaS teams tired of monitoring-only dashboards.
+- **Direct PR Rivals to Beat**: Attensira ($129-$699/mo) and Seology.ai ($0-$99/mo) now open technical PRs. CiteMerge must NEVER compete on `llms.txt` + boilerplate JSON-LD alone (empirically weak in 2026 Ahrefs/SE Ranking studies).
+- **What Actually Wins B2B Citations**: Ten Speed's 2026 study proves **product pages (24.1%)**, **owned articles/docs (17.4%)**, and **comparison pages (~13%)** drive 54%+ of B2B SaaS citations, plus YouTube/third-party consensus. Focus PR sprints on **Commercial Answer Architecture** (`/vs/` pages, spec tables, SSR fixes, docs structure) + **multi-run statistical verification** + **YouTube walkthrough/transcript assets**.
+- **Cold Email Deliverability Rule**: Never put video links or redirects in Touch 1 of cold email. Use plain-text Touch 1 to get a reply, then send the 24s HD Teardown Video + `/?domain=` PR Diff link on Touch 2.
+- **Retention Escape from Sprint Treadmill**: Convert Sprint A ($1,500) buyers into a **$1,500/mo Continuous Citation Ship** retainer (2 new `/vs/` or docs PRs + transcripted YouTube asset + 30-day multi-run verification + third-party gap hit-list per month).
+
+## 2026-12-19: CiteMerge Rebrand, B2B Sprint Pivot & Automated HD Video Studio
+- **Brand Collision Avoidance**: Rebranded from CiteShip (`citeship.com` collision) to **CiteMerge** (`citemerge.com` / `citemerge.io`, zero live GEO SaaS collision).
+- **Zero-Loom Automation**: Built an in-browser 1280x720 30fps 24-second HD Teardown Video Studio (`TeardownVideoStudio.tsx`) exporting MP4/WebM at $0 cost so the founder never records manual Looms.
+- **Zero-Setup Stripe Deposits**: `POST /api/stripe/checkout` supports 1-click 50% sprint deposits ($750 Sprint A / $1,250 Sprint B) with inline `price_data` fallback + Payment Links + Wise/Revolut Business invoice flow.
 
 ## 2026-12-18: World-Class v2 Engineering Learnings
 - **Product Credibility**: Never expose internal API provider names (`Jina`, `Tavily`, `Monid`, `Octokit`) or backend fallback/404 messages in user-facing UI.
