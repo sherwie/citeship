@@ -157,9 +157,9 @@ export async function POST(request: Request) {
     });
     const baseTreeSha = baseCommit.data.tree.sha;
 
-    // 5. Create branch citeship/geo-pack-<timestamp>
+    // 5. Create branch citemerge/geo-pack-<timestamp>
     const timestamp = Math.floor(Date.now() / 1000);
-    const branchName = `citeship/geo-pack-${timestamp}`;
+    const branchName = `citemerge/geo-pack-${timestamp}`;
 
     await octokit.git.createRef({
       owner,
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
     const newCommit = await octokit.git.createCommit({
       owner,
       repo,
-      message: `feat(geo): add CiteShip AI Search visibility pack for ${data.brandName}`,
+      message: `feat(geo): add CiteMerge AI Search visibility pack for ${data.brandName}`,
       tree: newTree.data.sha,
       parents: [baseCommitSha],
     });
@@ -210,7 +210,7 @@ export async function POST(request: Request) {
 
     // 7. Open the live Pull Request
     const prBody = [
-      `## CiteShip AI Search Visibility Pack (${data.brandName})`,
+      `## CiteMerge AI Search Visibility Pack (${data.brandName})`,
       "",
       `This PR adds structured Generative Engine Optimization (GEO) assets so ChatGPT, Perplexity, Claude, and Gemini can accurately discover and recommend **${data.brandName}** (${data.domain}).`,
       "",
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
         ? "- Render `<SoftwareSchema />` inside your `src/app/layout.tsx` `<head>` or `<body>`."
         : "- Mount `<SoftwareSchema />` once inside `src/App.tsx` and wire the new Compare page in your router.",
       "",
-      "_Generated automatically by [CiteShip](https://citeship.app)._",
+      "_Generated automatically by [CiteMerge](https://citemerge.com)._",
     ].join("\n");
 
     const pr = await octokit.pulls.create({

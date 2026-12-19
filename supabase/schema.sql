@@ -1,5 +1,5 @@
 -- ============================================================================
--- CiteShip Supabase Postgres Schema
+-- CiteMerge Supabase Postgres Schema
 -- Tables: profiles, scans, pr_runs, crawler_hits, benchmark_insights (with RLS)
 -- ============================================================================
 
@@ -12,7 +12,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text unique,
   full_name text,
-  plan text not null default 'free' check (plan in ('free', 'starter', 'pro')),
+  plan text not null default 'free' check (plan in ('free', 'sprint_a', 'sprint_b', 'starter', 'pro')),
   stripe_customer_id text unique,
   stripe_subscription_id text unique,
   subscription_status text not null default 'inactive',
@@ -49,7 +49,7 @@ create index if not exists idx_scans_user_id on public.scans (user_id);
 create index if not exists idx_scans_created_at on public.scans (created_at desc);
 
 -- ----------------------------------------------------------------------------
--- 3. pr_runs (logs 1-Click GitHub PRs opened by CiteShip)
+-- 3. pr_runs (logs 1-Click GitHub PRs opened by CiteMerge)
 -- ----------------------------------------------------------------------------
 create table if not exists public.pr_runs (
   id uuid primary key default gen_random_uuid(),

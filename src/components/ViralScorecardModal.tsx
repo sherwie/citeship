@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Download, Copy, Check, Share2 } from "lucide-react";
+import {
+  X,
+  Download,
+  Copy,
+  Check,
+  Share2,
+  Link2,
+  Mail,
+  Video,
+  User,
+} from "lucide-react";
 import { type ScanResult } from "@/types/scan";
 
 interface ViralScorecardModalProps {
@@ -9,6 +19,8 @@ interface ViralScorecardModalProps {
   open: boolean;
   onClose: () => void;
 }
+
+type KitTab = "dm" | "loom" | "x" | "reddit";
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -39,18 +51,85 @@ export function ViralScorecardModal({
   onClose,
 }: ViralScorecardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [postTab, setPostTab] = useState<"x" | "reddit">("x");
+  const [postTab, setPostTab] = useState<KitTab>("dm");
+  const [prospectFirstName, setProspectFirstName] = useState("");
+  const [origin, setOrigin] = useState("https://citemerge.com");
   const [copiedPost, setCopiedPost] = useState(false);
+  const [copiedSubject, setCopiedSubject] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  const displayHost = origin.replace(/^https?:\/\//, "").replace(/\/$/, "") || "citemerge.com";
+  const teardownUrl = `${origin.replace(/\/$/, "")}/?domain=${encodeURIComponent(scan.domain)}`;
 
   const citedCount = scan.promptAudit.filter((p) => p.cited).length;
   const totalPrompts = scan.promptAudit.length;
   const prLift = Math.max(0, scan.projectedScoreAfterPr - scan.visibilityScore);
-  const topCompetitor =
-    scan.promptAudit.find((p) => p.competitorStole)?.competitorStole ||
-    scan.competitors[0] ||
-    "competitors";
 
-  const xPostText = `Just ran an AI Search visibility audit on ${scan.domain} with CiteShip:
+  const firstMissingPrompt = scan.promptAudit.find((p) => !p.cited);
+  const stolenPrompt =
+    firstMissingPrompt?.prompt ||
+    scan.promptAudit[0]?.prompt ||
+    `best ${scan.niche.toLowerCase()} platforms`;
+
+  const compA =
+    scan.promptAudit.find((p) => p.competitorStole?.trim())?.competitorStole?.trim() ||
+    scan.competitors[0]?.trim() ||
+    "your top competitor";
+
+  const compB =
+    scan.competitors.find(
+      (c) => c.trim() && c.trim().toLowerCase() !== compA.toLowerCase()
+    )?.trim() ||
+    scan.promptAudit.find(
+      (p) =>
+        p.competitorStole?.trim() &&
+        p.competitorStole.trim().toLowerCase() !== compA.toLowerCase()
+    )?.competitorStole?.trim() ||
+    "category leaders";
+
+  const todoCount = scan.fixPriorityQueue.filter((item) => item.status === "todo").length;
+  const gapCount = todoCount > 0 ? todoCount : 3;
+  const prospectName = prospectFirstName.trim() || "[Name]";
+
+  const subjectLine = `ChatGPT + Perplexity skipped ${scan.brandName}`;
+
+  const dmMessageText = [
+    `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. They recommended ${compA} and ${compB}, and skipped ${scan.brandName}.`,
+    `I ran a quick technical GEO scan on your docs/site and found ${gapCount} concrete schema/citation gaps causing it.`,
+    `Recorded a 90-second breakdown and drafted the exact GitHub PR fix here: ${teardownUrl}`,
+    `Happy to send over the PR for free, or walk through fixing your top 10 buyer prompts next week.`,
+  ].join("\n");
+
+  const loomBeats = [
+    {
+      time: "0:00 - 0:15 | Hook",
+      script: `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today, and both engines recommended ${compA} and ${compB} instead of ${scan.brandName}. Here is what is happening under the hood.`,
+    },
+    {
+      time: "0:15 - 0:45 | Technical Gaps",
+      script: `On this live teardown (${teardownUrl}), ${scan.brandName} scores ${scan.visibilityScore}/100 across buyer prompts and technical crawlability. Right now I found ${gapCount} concrete schema and citation gaps (${scan.technicalReadiness.passedCount}/4 technical checks passing), which is why AI engines default to ${compA} and ${compB}.`,
+    },
+    {
+      time: "0:45 - 1:15 | GitHub PR Fix",
+      script: `To save your engineering team time, I already drafted the exact GitHub PR diff right inside the studio: public/llms.txt, AI crawler rules, SoftwareApplication + FAQPage JSON-LD, and a factual comparison page targeting ${compA}. Merging those brings the projected score to ${scan.projectedScoreAfterPr}/100.`,
+    },
+    {
+      time: "1:15 - 1:30 | Soft CTA",
+      script: `Feel free to copy the sample diff straight from ${teardownUrl} and ship it yourselves. If you want me to handle the full 7-day sprint across your top 10 buyer prompts, just reply and we can map it out.`,
+    },
+  ];
+
+  const loomScriptText = loomBeats
+    .map((beat) => `${beat.time}\n${beat.script}`)
+    .join("\n\n");
+
+  const xPostText = `Just ran an AI Search visibility teardown on ${scan.domain} with CiteMerge:
 
 - AI Visibility Score: ${scan.visibilityScore}/100 (${scan.statusBadge})
 ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr}/100 (+${prLift} pts)\n` : ""}- Cited in ${citedCount}/${totalPrompts} buyer-intent prompts
@@ -59,17 +138,17 @@ ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr
 
 ${
   citedCount < totalPrompts
-    ? `Right now ${topCompetitor} is winning those AI recommendations. Shipping our llms.txt + JSON-LD PR today.`
+    ? `Right now ${compA} is winning those AI recommendations. Drafted the llms.txt + JSON-LD PR diff to close the gap.`
     : `Strong AI citation footprint across ChatGPT and Perplexity.`
 }
 
-Audit your domain free at citeship.vercel.app`;
+Run a free teardown: ${teardownUrl}`;
 
-  const redditPostText = `I audited how ChatGPT & Perplexity rank ${scan.brandName} (${scan.domain}) - here are the numbers:
+  const redditPostText = `I audited how ChatGPT and Perplexity rank ${scan.brandName} (${scan.domain}) - here are the numbers:
 
 - AI Visibility Score: ${scan.visibilityScore}/100 (${scan.statusBadge})
 ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr}/100 (+${prLift} pts)\n` : ""}- Buyer-Intent Prompts Cited: ${citedCount} out of ${totalPrompts}
-- Top rival winning uncited prompts: ${topCompetitor}
+- Top rivals winning uncited prompts: ${compA}, ${compB}
 - Technical checks passed: ${scan.technicalReadiness.passedCount}/4 (llms.txt: ${
     scan.technicalReadiness.hasLlmsTxt ? "Yes" : "Missing"
   }, SoftwareApplication JSON-LD: ${
@@ -79,7 +158,7 @@ ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr
     scan.socialFootprint.youtubeMentions
   } YouTube videos
 
-Sharing our scorecard in case other SaaS teams are tracking AI Search visibility. Happy to share the llms.txt + JSON-LD schema PR we generated on citeship.vercel.app.`;
+Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teardownUrl}`;
 
   useEffect(() => {
     if (!open) return;
@@ -138,7 +217,7 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 5. Header row: CiteShip emblem + title + URL
+    // 5. Header row: CiteMerge emblem + title + URL
     drawRoundedRect(ctx, 64, 52, 34, 34, 9);
     ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
     ctx.fill();
@@ -160,16 +239,16 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "700 24px Inter, system-ui, sans-serif";
-    ctx.fillText("CiteShip", 110, 77);
+    ctx.fillText("CiteMerge", 110, 77);
 
     ctx.fillStyle = "#64748B";
     ctx.font = "600 15px Inter, system-ui, sans-serif";
-    ctx.fillText("AI SEARCH VISIBILITY SCORECARD", 232, 75);
+    ctx.fillText("AI SEARCH VISIBILITY SCORECARD", 252, 75);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#34D399";
     ctx.font = "600 16px monospace";
-    ctx.fillText("citeship.vercel.app", W - 64, 75);
+    ctx.fillText(displayHost, W - 64, 75);
     ctx.textAlign = "left";
 
     // 6. Domain Pill + Brand/Niche
@@ -265,7 +344,7 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
       {
         label: "BUYER PROMPTS CITED",
         value: `${citedCount} / ${totalPrompts}`,
-        sub: `Top rival: ${topCompetitor.slice(0, 16)}`,
+        sub: `Top rival: ${compA.slice(0, 16)}`,
       },
       {
         label: "SOCIAL FOOTPRINT",
@@ -404,7 +483,7 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
     ctx.fillStyle = "#64748B";
     ctx.font = "500 15px Inter, system-ui, sans-serif";
     ctx.fillText(
-      "Stop losing high-intent buyers to AI answers.",
+      "Stop losing B2B pipeline inside ChatGPT and Perplexity.",
       64,
       572
     );
@@ -412,9 +491,9 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
     ctx.textAlign = "right";
     ctx.fillStyle = "#94A3B8";
     ctx.font = "600 15px Inter, system-ui, sans-serif";
-    ctx.fillText("citeship.vercel.app", W - 64, 572);
+    ctx.fillText(displayHost, W - 64, 572);
     ctx.textAlign = "left";
-  }, [open, scan, citedCount, totalPrompts, prLift, topCompetitor]);
+  }, [open, scan, citedCount, totalPrompts, prLift, compA, displayHost]);
 
   if (!open) return null;
 
@@ -423,26 +502,52 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
     if (!canvas) return;
     const dataUrl = canvas.toDataURL("image/png");
     const link = document.createElement("a");
-    link.download = `citeship-scorecard-${scan.domain}.png`;
+    link.download = `citemerge-scorecard-${scan.domain}.png`;
     link.href = dataUrl;
     link.click();
   };
 
+  const handleCopyProspectLink = async () => {
+    await navigator.clipboard.writeText(teardownUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleCopySubject = async () => {
+    await navigator.clipboard.writeText(subjectLine);
+    setCopiedSubject(true);
+    setTimeout(() => setCopiedSubject(false), 2000);
+  };
+
+  const getActiveText = () => {
+    if (postTab === "dm") return dmMessageText;
+    if (postTab === "loom") return loomScriptText;
+    if (postTab === "x") return xPostText;
+    return redditPostText;
+  };
+
   const handleCopyPost = async () => {
-    const text = postTab === "x" ? xPostText : redditPostText;
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(getActiveText());
     setCopiedPost(true);
     setTimeout(() => setCopiedPost(false), 2000);
   };
 
+  const copyButtonLabel =
+    postTab === "dm"
+      ? "Copy 4-Line Message"
+      : postTab === "loom"
+      ? "Copy Loom Script"
+      : "Copy Post Text";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-      <div className="surface-card max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
+      <div className="surface-card max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
+        {/* Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
           <div className="flex items-center gap-2">
             <Share2 className="h-5 w-5 text-emerald-400" />
             <h3 className="text-lg font-semibold text-white">
-              AI Visibility Scorecard (1200x630 PNG)
+              Outbound Teardown Kit &amp; Scorecard
             </h3>
           </div>
           <button
@@ -455,79 +560,236 @@ Sharing our scorecard in case other SaaS teams are tracking AI Search visibility
           </button>
         </div>
 
-        {/* Canvas Preview */}
-        <div className="mt-5 overflow-hidden rounded-xl border border-white/[0.1] bg-[#060911]">
-          <canvas
-            ref={canvasRef}
-            className="h-auto w-full"
-            style={{ aspectRatio: "1200 / 630" }}
-          />
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-400">
-            Rendered locally at 1200x630 OpenGraph dimensions for X, LinkedIn, and Reddit.
-          </p>
-          <button
-            type="button"
-            onClick={handleDownloadPng}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
-          >
-            <Download className="h-4 w-4" />
-            Download 1200x630 PNG
-          </button>
-        </div>
-
-        {/* Copyable Launch Post */}
-        <div className="mt-6 rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0C1220] p-0.5 text-xs">
+        {/* Top Bar: Direct Prospect Teardown URL + Prospect First Name */}
+        <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-emerald-500/25 bg-[#060911]/85 p-3.5 md:grid-cols-12">
+          <div className="min-w-0 md:col-span-8">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+              <Link2 className="h-3.5 w-3.5" />
+              Prospect Teardown URL
+            </label>
+            <div className="mt-1.5 flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={teardownUrl}
+                aria-label="Prospect teardown URL"
+                className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2 font-mono text-xs text-slate-200 focus:outline-none"
+              />
               <button
                 type="button"
-                onClick={() => setPostTab("x")}
-                className={`rounded-md px-3 py-1 font-medium transition ${
-                  postTab === "x"
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "text-slate-400 hover:text-white"
-                }`}
+                onClick={handleCopyProspectLink}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
               >
-                X / Twitter Post
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Copied Link
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Prospect Link
+                  </>
+                )}
               </button>
+            </div>
+          </div>
+
+          <div className="md:col-span-4">
+            <label
+              htmlFor="prospect-first-name"
+              className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300"
+            >
+              <User className="h-3.5 w-3.5 text-emerald-400" />
+              Prospect First Name
+            </label>
+            <input
+              id="prospect-first-name"
+              type="text"
+              value={prospectFirstName}
+              onChange={(e) => setProspectFirstName(e.target.value)}
+              placeholder="e.g. Sarah"
+              className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0C1220] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Main Split Layout: Outbound Script Panel + 1200x630 PNG Preview */}
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Copyable Script Panel (Left / Primary) */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap rounded-lg border border-white/[0.08] bg-[#0C1220] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPostTab("dm");
+                    setCopiedPost(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                    postTab === "dm"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Mail className="h-3 w-3" />
+                  4-Line DM / Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPostTab("loom");
+                    setCopiedPost(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                    postTab === "loom"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Video className="h-3 w-3" />
+                  90s Loom Script
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPostTab("x");
+                    setCopiedPost(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    postTab === "x"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  X / Twitter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPostTab("reddit");
+                    setCopiedPost(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    postTab === "reddit"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Reddit
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setPostTab("reddit")}
-                className={`rounded-md px-3 py-1 font-medium transition ${
-                  postTab === "reddit"
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "text-slate-400 hover:text-white"
-                }`}
+                onClick={handleCopyPost}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.12] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
               >
-                Reddit Launch Post
+                {copiedPost ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    {copyButtonLabel}
+                  </>
+                )}
               </button>
+            </div>
+
+            {postTab === "dm" && (
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2">
+                  <div className="min-w-0 text-xs">
+                    <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                      Subject
+                    </span>
+                    <span className="font-medium text-white">{subjectLine}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopySubject}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-[#111A2E] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-[#16223B]"
+                  >
+                    {copiedSubject ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
+                  {dmMessageText}
+                </pre>
+              </div>
+            )}
+
+            {postTab === "loom" && (
+              <div className="mt-3 space-y-2.5">
+                {loomBeats.map((beat) => (
+                  <div
+                    key={beat.time}
+                    className="rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3"
+                  >
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                      {beat.time}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                      {beat.script}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {(postTab === "x" || postTab === "reddit") && (
+              <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-relaxed text-slate-200">
+                {postTab === "x" ? xPostText : redditPostText}
+              </pre>
+            )}
+          </div>
+
+          {/* 1200x630 PNG Preview (Right) */}
+          <div className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 lg:col-span-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-white">
+                  1200x630 Scorecard Preview
+                </p>
+                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                  PNG
+                </span>
+              </div>
+              <div className="mt-3 overflow-hidden rounded-lg border border-white/[0.1] bg-[#060911]">
+                <canvas
+                  ref={canvasRef}
+                  className="h-auto w-full"
+                  style={{ aspectRatio: "1200 / 630" }}
+                />
+              </div>
+              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
+                Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your outbound email, LinkedIn DM, X post, or Loom thumbnail.
+              </p>
             </div>
 
             <button
               type="button"
-              onClick={handleCopyPost}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#111A2E] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-[#16223B]"
+              onClick={handleDownloadPng}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
             >
-              {copiedPost ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy Post Text
-                </>
-              )}
+              <Download className="h-4 w-4" />
+              Download 1200x630 PNG
             </button>
           </div>
-
-          <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-relaxed text-slate-200">
-            {postTab === "x" ? xPostText : redditPostText}
-          </pre>
         </div>
       </div>
     </div>

@@ -1,42 +1,51 @@
 import Stripe from "stripe";
 
-export type BillingPlanId = "starter" | "pro";
+export type SprintPlanId = "sprint_a" | "sprint_b";
 
-export interface PlanConfig {
-  id: BillingPlanId;
+export interface SprintPlanConfig {
+  id: SprintPlanId;
   name: string;
-  priceMonthly: number;
-  priceEnvKey: "STRIPE_PRICE_STARTER" | "STRIPE_PRICE_PRO";
+  totalPrice: number;
+  depositPrice: number;
+  deliveryDays: number;
+  priceEnvKey: "STRIPE_PRICE_SPRINT_A" | "STRIPE_PRICE_SPRINT_B";
   description: string;
   features: string[];
 }
 
-export const BILLING_PLANS: Record<BillingPlanId, PlanConfig> = {
-  starter: {
-    id: "starter",
-    name: "Starter",
-    priceMonthly: 49,
-    priceEnvKey: "STRIPE_PRICE_STARTER",
-    description: "For solo founders and indie SaaS shipping their first AI visibility fixes.",
+export const SPRINT_PLANS: Record<SprintPlanId, SprintPlanConfig> = {
+  sprint_a: {
+    id: "sprint_a",
+    name: "Sprint A: AI Search (GEO) Visibility Audit + GitHub PR Implementation",
+    totalPrice: 1500,
+    depositPrice: 750,
+    deliveryDays: 7,
+    priceEnvKey: "STRIPE_PRICE_SPRINT_A",
+    description:
+      "Fixed-scope 7-day sprint: full AI search visibility audit plus merge-ready GitHub PRs implementing llms.txt, JSON-LD schema, AI crawler rules, and comparison pages. 50% upfront, 50% on delivery.",
     features: [
-      "1-Click GitHub PR Engine (up to 5 repos)",
-      "Weekly buyer-intent prompt monitoring",
-      "Auto-generated llms.txt & JSON-LD schema",
-      "AI crawler hit analytics (GPTBot, PerplexityBot, ClaudeBot)",
+      "Full ChatGPT, Perplexity, and Claude buyer-intent citation audit",
+      "Tailored public/llms.txt and robots.txt AI crawler rules",
+      "SoftwareApplication & FAQPage JSON-LD schema PR",
+      "Factual competitor comparison page PR for Next.js or Vite",
+      "7-day delivery (50% upfront deposit, 50% on PR handoff)",
     ],
   },
-  pro: {
-    id: "pro",
-    name: "Pro Growth",
-    priceMonthly: 129,
-    priceEnvKey: "STRIPE_PRICE_PRO",
-    description: "For growth teams capturing high-intent ChatGPT & Perplexity recommendations.",
+  sprint_b: {
+    id: "sprint_b",
+    name: "Sprint B: HubSpot + Clay AI Outbound & Data Hygiene Overhaul",
+    totalPrice: 2500,
+    depositPrice: 1250,
+    deliveryDays: 14,
+    priceEnvKey: "STRIPE_PRICE_SPRINT_B",
+    description:
+      "Fixed-scope 14-day sprint: HubSpot CRM deduplication and lifecycle hygiene, Clay enrichment waterfalls, and AI-personalized outbound sequences. 50% upfront, 50% on delivery.",
     features: [
-      "Unlimited GitHub repos & 1-Click GEO PRs",
-      "Daily AI search tracking across 50+ prompts",
-      "Automated competitor comparison page generator",
-      "Reddit & YouTube citation velocity alerts",
-      "Priority founder support",
+      "HubSpot CRM deduplication, property cleanup, and lifecycle hygiene",
+      "Clay multi-source enrichment waterfall and ICP scoring setup",
+      "AI-researched outbound sequence templates and routing logic",
+      "RevOps documentation and handoff walkthrough",
+      "14-day delivery (50% upfront deposit, 50% on deliverable handoff)",
     ],
   },
 };

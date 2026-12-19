@@ -17,4 +17,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://citeship.vercel.app/sitemap.xml
+Sitemap: https://citemerge.vercel.app/sitemap.xml

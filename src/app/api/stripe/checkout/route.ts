@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
+import type Stripe from "stripe";
 import { z } from "zod";
-import { BILLING_PLANS, getStripeClient } from "@/lib/stripe";
+import { SPRINT_PLANS, getStripeClient } from "@/lib/stripe";
 
 export const runtime = "nodejs";
 
 const checkoutSchema = z.object({
-  plan: z.enum(["starter", "pro"]),
-  email: z.string().email().optional(),
-  userId: z.string().optional(),
+  plan: z.enum(["sprint_a", "sprint_b"]),
+  email: z.string().trim().email().optional(),
+  domain: z.string().trim().max(253).optional(),
 });
 
 export async function POST(request: Request) {
@@ -17,49 +18,66 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid plan selection. Choose 'starter' or 'pro'." },
+        {
+          error:
+            "Invalid sprint selection. Choose 'sprint_a' or 'sprint_b' (with a valid optional email).",
+        },
         { status: 400 }
       );
     }
 
     const stripe = getStripeClient();
-    const planConfig = BILLING_PLANS[parsed.data.plan];
-    const priceId = process.env[planConfig.priceEnvKey];
+    const planConfig = SPRINT_PLANS[parsed.data.plan];
 
-    if (!stripe || !priceId) {
+    if (!stripe) {
       return NextResponse.json(
         {
-          error: `Stripe is not configured yet. Set STRIPE_SECRET_KEY and ${planConfig.priceEnvKey} in .env.local to enable live $${planConfig.priceMonthly}/mo checkout.`,
+          error:
+            "Stripe is not configured yet. Set STRIPE_SECRET_KEY in .env.local to enable live 50% deposit checkout.",
         },
         { status: 503 }
       );
     }
+
+    const priceId = process.env[planConfig.priceEnvKey]?.trim();
+    const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = priceId
+      ? {
+          price: priceId,
+          quantity: 1,
+        }
+      : {
+          price_data: {
+            currency: "usd",
+            unit_amount: planConfig.depositPrice * 100,
+            product_data: {
+              name: `${planConfig.name} (50% Deposit)`,
+              description: `50% upfront deposit ($${planConfig.depositPrice}). Remaining 50% invoiced upon final PR/deliverable handoff.`,
+            },
+          },
+          quantity: 1,
+        };
 
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL ||
       request.headers.get("origin") ||
       "http://localhost:3000";
 
+    const metadata: Record<string, string> = {
+      plan: planConfig.id,
+      domain: parsed.data.domain || "",
+      totalPrice: String(planConfig.totalPrice),
+      depositPrice: String(planConfig.depositPrice),
+    };
+
     const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
+      mode: "payment",
       payment_method_types: ["card"],
-      line_items: [
-        {
-          price: priceId,
-          quantity: 1,
-        },
-      ],
+      line_items: [lineItem],
       customer_email: parsed.data.email,
       allow_promotion_codes: true,
-      metadata: {
-        plan: planConfig.id,
-        userId: parsed.data.userId || "",
-      },
-      subscription_data: {
-        metadata: {
-          plan: planConfig.id,
-          userId: parsed.data.userId || "",
-        },
+      metadata,
+      payment_intent_data: {
+        metadata,
       },
       success_url: `${appUrl}/?checkout=success&plan=${planConfig.id}`,
       cancel_url: `${appUrl}/?checkout=cancelled#pricing`,

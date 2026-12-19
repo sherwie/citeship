@@ -5,8 +5,12 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
-function resolvePlanFromPriceId(priceId: string | undefined): "starter" | "pro" | "free" {
+function resolvePlanFromPriceId(
+  priceId: string | undefined
+): "sprint_a" | "sprint_b" | "starter" | "pro" | "free" {
   if (!priceId) return "free";
+  if (priceId === process.env.STRIPE_PRICE_SPRINT_B) return "sprint_b";
+  if (priceId === process.env.STRIPE_PRICE_SPRINT_A) return "sprint_a";
   if (priceId === process.env.STRIPE_PRICE_PRO) return "pro";
   if (priceId === process.env.STRIPE_PRICE_STARTER) return "starter";
   return "starter";
@@ -51,31 +55,70 @@ export async function POST(request: Request) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const customerId =
-          typeof session.customer === "string" ? session.customer : session.customer?.id;
+          typeof session.customer === "string"
+            ? session.customer
+            : session.customer?.id;
         const subscriptionId =
           typeof session.subscription === "string"
             ? session.subscription
             : session.subscription?.id;
-        const plan = session.metadata?.plan === "pro" ? "pro" : "starter";
-        const email = session.customer_details?.email || session.customer_email || null;
+        const rawPlan = session.metadata?.plan;
+        const email =
+          session.customer_details?.email || session.customer_email || null;
         const userId = session.metadata?.userId || null;
+        const domain = session.metadata?.domain || null;
 
-        if (supabase && (userId || email)) {
-          const query = userId
-            ? supabase.from("profiles").update({
-                plan,
-                stripe_customer_id: customerId || null,
-                stripe_subscription_id: subscriptionId || null,
-                subscription_status: "active",
-              }).eq("id", userId)
-            : supabase.from("profiles").update({
-                plan,
-                stripe_customer_id: customerId || null,
-                stripe_subscription_id: subscriptionId || null,
-                subscription_status: "active",
-              }).eq("email", email!);
+        const isSprintDeposit =
+          session.mode === "payment" ||
+          rawPlan === "sprint_a" ||
+          rawPlan === "sprint_b";
 
-          await query;
+        if (isSprintDeposit) {
+          const sprintPlan: "sprint_a" | "sprint_b" =
+            rawPlan === "sprint_b" ? "sprint_b" : "sprint_a";
+
+          console.info("[Stripe Webhook] sprint deposit received:", {
+            sessionId: session.id,
+            plan: sprintPlan,
+            domain,
+            email,
+            totalPrice: session.metadata?.totalPrice || null,
+            depositPrice: session.metadata?.depositPrice || null,
+            amountTotal: session.amount_total,
+            currency: session.currency,
+          });
+
+          if (supabase && (userId || email)) {
+            const payload = {
+              plan: sprintPlan,
+              stripe_customer_id: customerId || null,
+              subscription_status: "deposit_paid",
+            };
+
+            const query = userId
+              ? supabase.from("profiles").update(payload).eq("id", userId)
+              : supabase.from("profiles").update(payload).eq("email", email!);
+
+            await query;
+          }
+        } else {
+          const plan: "starter" | "pro" =
+            rawPlan === "pro" ? "pro" : "starter";
+
+          if (supabase && (userId || email)) {
+            const payload = {
+              plan,
+              stripe_customer_id: customerId || null,
+              stripe_subscription_id: subscriptionId || null,
+              subscription_status: "active",
+            };
+
+            const query = userId
+              ? supabase.from("profiles").update(payload).eq("id", userId)
+              : supabase.from("profiles").update(payload).eq("email", email!);
+
+            await query;
+          }
         }
         break;
       }

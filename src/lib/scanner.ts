@@ -48,7 +48,7 @@ async function fetchTextSafe(
       {
         method: "GET",
         headers: {
-          "User-Agent": "CiteShipBot/1.0 (+https://citeship.app)",
+          "User-Agent": "CiteMergeBot/1.0 (+https://citemerge.com)",
           ...headers,
         },
         cache: "no-store",

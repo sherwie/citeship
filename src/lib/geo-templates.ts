@@ -187,7 +187,7 @@ export function generateLlmsTxt(input: GeoTemplateInput): string {
 
 export function generateRobotsTxt(input: GeoTemplateInput): string {
   const aiBlock = [
-    "# AI Search Crawlers (Managed by CiteShip GEO Pack)",
+    "# AI Search Crawlers (Managed by CiteMerge GEO Pack)",
     "User-agent: GPTBot",
     "Allow: /",
     "",
@@ -206,7 +206,7 @@ export function generateRobotsTxt(input: GeoTemplateInput): string {
 
   const existing = input.existingRobotsTxt?.trim();
   if (existing) {
-    const alreadyManaged = existing.includes("Managed by CiteShip GEO Pack");
+    const alreadyManaged = existing.includes("Managed by CiteMerge GEO Pack");
     const hasSitemap = /^\s*sitemap\s*:/im.test(existing);
     if (alreadyManaged) {
       if (hasSitemap) return `${existing}\n`;
@@ -308,7 +308,7 @@ const faqSchema = ${faqLiteral};
  */
 export function SoftwareSchema() {
   useEffect(() => {
-    const scriptId = "citeship-software-schema";
+    const scriptId = "citemerge-software-schema";
     if (document.getElementById(scriptId)) return;
 
     const script = document.createElement("script");
@@ -614,4 +614,34 @@ export function buildOneLineApplyCommand(files: GeneratedFile[]): string {
   );
 
   return `node -e 'const fs=require("fs"),p=require("path");JSON.parse(Buffer.from("${payload}","base64").toString("utf8")).forEach(f=>{fs.mkdirSync(p.dirname(f.path),{recursive:true});fs.writeFileSync(f.path,f.content,"utf8");console.log("Wrote "+f.path);})'`;
+}
+
+export function buildSamplePrDiff(files: GeneratedFile[]): string {
+  if (!files.length) return "";
+
+  return (
+    files
+      .map((file) => {
+        const normalized = file.content.replace(/\r\n/g, "\n");
+        const rawLines = normalized.split("\n");
+        if (rawLines.length > 0 && rawLines[rawLines.length - 1] === "") {
+          rawLines.pop();
+        }
+
+        const lineCount = rawLines.length;
+        const hunkHeader =
+          lineCount === 0 ? "@@ -0,0 +0,0 @@" : `@@ -0,0 +1,${lineCount} @@`;
+        const addedLines = rawLines.map((line) => `+${line}`);
+
+        return [
+          `diff --git a/${file.path} b/${file.path}`,
+          "new file mode 100644",
+          "--- /dev/null",
+          `+++ b/${file.path}`,
+          hunkHeader,
+          ...addedLines,
+        ].join("\n");
+      })
+      .join("\n") + "\n"
+  );
 }

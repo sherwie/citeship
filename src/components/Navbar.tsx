@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, GitPullRequest, Search } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Search } from "lucide-react";
 
 export function Navbar() {
   return (
@@ -31,7 +31,7 @@ export function Navbar() {
             </svg>
           </div>
           <span className="text-[15px] font-semibold tracking-tight text-white">
-            Cite<span className="text-emerald-400">Ship</span>
+            Cite<span className="text-emerald-400">Merge</span>
           </span>
         </a>
 
@@ -40,16 +40,16 @@ export function Navbar() {
           className="hidden items-center gap-7 text-[13px] font-medium text-slate-400 md:flex"
         >
           <a href="#scanner" className="transition hover:text-white">
-            AI Audit
+            Teardown
           </a>
           <a href="#how-it-works" className="transition hover:text-white">
             How It Works
           </a>
           <a href="#pr-studio" className="transition hover:text-white">
-            PR Studio
+            PR Diff Studio
           </a>
           <a href="#pricing" className="transition hover:text-white">
-            Pricing
+            Sprints
           </a>
         </nav>
 
@@ -59,14 +59,14 @@ export function Navbar() {
             className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-[#111A2E] hover:text-white sm:inline-flex"
           >
             <Search className="h-3.5 w-3.5 text-slate-400" />
-            Audit Domain
+            Run Teardown
           </a>
           <a
-            href="#pr-studio"
+            href="#pricing"
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)] transition hover:bg-emerald-400"
           >
-            <GitPullRequest className="h-3.5 w-3.5" />
-            PR Studio
+            <CalendarCheck className="h-3.5 w-3.5" />
+            Book Sprint
             <ArrowUpRight className="h-3.5 w-3.5 opacity-80" />
           </a>
         </div>

@@ -16,6 +16,7 @@ import {
   Sparkles,
   SlidersHorizontal,
   FolderTree,
+  FileDiff,
 } from "lucide-react";
 import {
   type FrameworkTarget,
@@ -25,6 +26,7 @@ import {
 import {
   buildGeoPackFiles,
   buildOneLineApplyCommand,
+  buildSamplePrDiff,
 } from "@/lib/geo-templates";
 
 interface PrStudioProps {
@@ -55,6 +57,30 @@ function getFileBadge(language: "markdown" | "text" | "tsx"): string {
   }
 }
 
+function getDiffLineClass(line: string): string {
+  if (line.startsWith("diff --git")) {
+    return "border-t border-white/[0.08] bg-white/[0.06] font-bold text-white first:border-t-0";
+  }
+  if (
+    line.startsWith("new file mode") ||
+    line.startsWith("index ") ||
+    line.startsWith("--- ") ||
+    line.startsWith("+++ ")
+  ) {
+    return "bg-white/[0.03] font-medium text-slate-400";
+  }
+  if (line.startsWith("@@")) {
+    return "bg-sky-500/10 font-medium text-sky-300";
+  }
+  if (line.startsWith("+")) {
+    return "bg-emerald-500/10 text-emerald-300";
+  }
+  if (line.startsWith("-")) {
+    return "bg-rose-500/10 text-rose-300";
+  }
+  return "text-slate-300";
+}
+
 export function PrStudio({
   scan,
   selectedFileHint,
@@ -63,7 +89,9 @@ export function PrStudio({
 }: PrStudioProps) {
   const [framework, setFramework] = useState<FrameworkTarget>("nextjs");
   const [activeFileIndex, setActiveFileIndex] = useState(0);
+  const [previewMode, setPreviewMode] = useState<"file" | "diff">("file");
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [copiedDiff, setCopiedDiff] = useState(false);
   const [copiedApply, setCopiedApply] = useState(false);
   const [manualMode, setManualMode] = useState(false);
 
@@ -146,8 +174,13 @@ export function PrStudio({
 
   useEffect(() => {
     if (!selectedFileHint) return;
+    if (selectedFileHint === "diff") {
+      setPreviewMode("diff");
+      return;
+    }
     if (selectedFileHint === "compare") {
       setActiveFileIndex(3);
+      setPreviewMode("file");
       return;
     }
     const matchedIdx = generatedFiles.findIndex(
@@ -155,6 +188,7 @@ export function PrStudio({
     );
     if (matchedIdx !== -1) {
       setActiveFileIndex(matchedIdx);
+      setPreviewMode("file");
     }
   }, [selectedFileHint, generatedFiles]);
 
@@ -164,6 +198,17 @@ export function PrStudio({
     () => activeFile.content.split("\n"),
     [activeFile.content]
   );
+
+  const samplePrDiff = useMemo(
+    () => buildSamplePrDiff(generatedFiles),
+    [generatedFiles]
+  );
+  const diffLines = useMemo(() => {
+    const trimmed = samplePrDiff.endsWith("\n")
+      ? samplePrDiff.slice(0, -1)
+      : samplePrDiff;
+    return trimmed ? trimmed.split("\n") : [];
+  }, [samplePrDiff]);
 
   const oneLineApplyCommand = useMemo(
     () => buildOneLineApplyCommand(generatedFiles),
@@ -176,6 +221,12 @@ export function PrStudio({
     await navigator.clipboard.writeText(file.content);
     setCopiedIdx(idx);
     setTimeout(() => setCopiedIdx(null), 1800);
+  };
+
+  const handleCopyDiff = async () => {
+    await navigator.clipboard.writeText(samplePrDiff);
+    setCopiedDiff(true);
+    setTimeout(() => setCopiedDiff(false), 1800);
   };
 
   const handleCopyLocalApply = async () => {
@@ -253,9 +304,9 @@ export function PrStudio({
               Ship Your AI Visibility Pack Directly to GitHub
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Inspect every generated file, apply all four locally in one terminal command, or open a merge-ready Pull Request on{" "}
+              Inspect every generated file or unified PR diff, apply all four locally in one terminal command, or open a merge-ready Pull Request on{" "}
               <code className="font-mono text-xs text-emerald-300">
-                citeship/geo-pack-*
+                citemerge/geo-pack-*
               </code>
               .
             </p>
@@ -312,7 +363,7 @@ export function PrStudio({
                   Run an audit first, or load a live example in one click.
                 </h3>
                 <p className="text-sm leading-relaxed text-slate-400">
-                  CiteShip tailors your{" "}
+                  CiteMerge tailors your{" "}
                   <code className="font-mono text-xs text-emerald-300">
                     public/llms.txt
                   </code>
@@ -333,7 +384,7 @@ export function PrStudio({
                     {scanningSample ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Auditing cal.com...
+                        Scanning cal.com...
                       </>
                     ) : (
                       <>
@@ -344,7 +395,21 @@ export function PrStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setManualMode(true)}
+                    onClick={() => {
+                      setManualMode(true);
+                      setPreviewMode("diff");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.12] px-4 py-2.5 text-sm font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+                  >
+                    <FileDiff className="h-4 w-4 text-emerald-400" />
+                    Preview Sample PR Diff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualMode(true);
+                      setPreviewMode("file");
+                    }}
                     className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111A2E] px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-[#16223B]"
                   >
                     <SlidersHorizontal className="h-4 w-4 text-emerald-400" />
@@ -356,7 +421,7 @@ export function PrStudio({
               <div className="rounded-xl border border-white/[0.08] bg-[#0C1220] p-4 lg:col-span-5">
                 <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3 text-xs font-medium text-slate-300">
                   <FolderTree className="h-4 w-4 text-emerald-400" />
-                  Included in Every CiteShip PR
+                  Included in Every CiteMerge PR
                 </div>
                 <ul className="mt-3 space-y-2.5 font-mono text-xs">
                   {[
@@ -403,14 +468,16 @@ export function PrStudio({
                   <div className="flex items-center gap-2 text-xs">
                     <FolderTree className="h-3.5 w-3.5 text-emerald-400" />
                     <span className="font-mono text-slate-300">
-                      citeship/geo-pack
+                      citemerge/geo-pack
                     </span>
                     <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                       4 files
                     </span>
                   </div>
                   <span className="font-mono text-[11px] text-slate-500">
-                    {activeLines.length} lines
+                    {previewMode === "diff"
+                      ? `${diffLines.length} diff lines`
+                      : `${activeLines.length} lines`}
                   </span>
                 </div>
 
@@ -423,15 +490,18 @@ export function PrStudio({
                     </p>
                     <div className="space-y-1">
                       {generatedFiles.map((file, idx) => {
-                        const active = safeIndex === idx;
+                        const active = previewMode === "file" && safeIndex === idx;
                         return (
                           <button
                             key={file.path}
                             type="button"
-                            onClick={() => setActiveFileIndex(idx)}
+                            onClick={() => {
+                              setActiveFileIndex(idx);
+                              setPreviewMode("file");
+                            }}
                             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${
                               active
-                                ? "bg-emerald-500/12 text-emerald-200 ring-1 ring-emerald-500/30"
+                                ? "bg-emerald-500/[0.12] text-emerald-200 ring-1 ring-emerald-500/30"
                                 : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                             }`}
                           >
@@ -464,58 +534,169 @@ export function PrStudio({
                           </button>
                         );
                       })}
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMode("diff")}
+                        className={`mt-2 flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
+                          previewMode === "diff"
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                            : "border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-300/90 hover:border-emerald-500/35 hover:bg-emerald-500/10"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileDiff className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          <div className="min-w-0">
+                            <p className="truncate font-mono text-[11px] font-semibold">
+                              PR Diff
+                            </p>
+                            <p className="truncate font-mono text-[10px] text-slate-400">
+                              Unified 4-file patch
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
+                          DIFF
+                        </span>
+                      </button>
                     </div>
                   </div>
 
-                  {/* Code Viewer with Line Numbers */}
+                  {/* Code Viewer with File Tabs + PR Diff Tab */}
                   <div className="flex min-w-0 flex-col md:col-span-8">
-                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0C1220]/70 px-4 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-slate-200">
-                          {activeFile.path}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          {activeFile.description}
-                        </p>
-                      </div>
+                    {/* Prominent Tab Bar in Code Preview Header */}
+                    <div
+                      role="tablist"
+                      aria-label="Generated files and PR diff"
+                      className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#090E1A]/90 px-2.5 pt-2"
+                    >
+                      {generatedFiles.map((file, idx) => {
+                        const isActive = previewMode === "file" && safeIndex === idx;
+                        return (
+                          <button
+                            key={file.path}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => {
+                              setActiveFileIndex(idx);
+                              setPreviewMode("file");
+                            }}
+                            className={`shrink-0 rounded-t-lg border border-b-0 px-2.5 py-1.5 font-mono text-[11px] transition ${
+                              isActive
+                                ? "border-white/[0.12] bg-[#0C1220] font-semibold text-white"
+                                : "border-transparent text-slate-400 hover:bg-white/[0.03] hover:text-slate-200"
+                            }`}
+                          >
+                            {getFileName(file.path)}
+                          </button>
+                        );
+                      })}
                       <button
                         type="button"
-                        onClick={() => handleCopyFile(safeIndex)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#111A2E] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-[#16223B]"
+                        role="tab"
+                        aria-selected={previewMode === "diff"}
+                        onClick={() => setPreviewMode("diff")}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 px-3 py-1.5 font-mono text-[11px] font-semibold transition ${
+                          previewMode === "diff"
+                            ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200"
+                            : "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-300 hover:bg-emerald-500/[0.12]"
+                        }`}
                       >
-                        {copiedIdx === safeIndex ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            Copy File
-                          </>
-                        )}
+                        <FileDiff className="h-3 w-3 text-emerald-400" />
+                        PR Diff
                       </button>
                     </div>
 
-                    <div className="max-h-[400px] flex-1 overflow-auto bg-[#060911] py-3 font-mono text-[12px] leading-relaxed">
-                      <div className="min-w-max">
-                        {activeLines.map((line, lineIdx) => (
-                          <div
-                            key={lineIdx}
-                            className="flex px-3 hover:bg-white/[0.025]"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="w-9 shrink-0 select-none pr-3 text-right text-[11px] tabular-nums text-slate-600"
-                            >
-                              {lineIdx + 1}
-                            </span>
-                            <span className="whitespace-pre text-slate-200">
-                              {line || " "}
-                            </span>
-                          </div>
-                        ))}
+                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0C1220]/70 px-4 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-slate-200">
+                          {previewMode === "diff"
+                            ? "citemerge-geo-pack.diff"
+                            : activeFile.path}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {previewMode === "diff"
+                            ? "Sample unified GitHub Pull Request diff across all 4 files."
+                            : activeFile.description}
+                        </p>
                       </div>
+                      {previewMode === "diff" ? (
+                        <button
+                          type="button"
+                          onClick={handleCopyDiff}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.12] px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                        >
+                          {copiedDiff ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              Copied Diff
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy PR Diff
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyFile(safeIndex)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#111A2E] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-[#16223B]"
+                        >
+                          {copiedIdx === safeIndex ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy File
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-[400px] flex-1 overflow-auto bg-[#060911] py-3 font-mono text-[12px] leading-relaxed">
+                      {previewMode === "diff" ? (
+                        <div className="min-w-max">
+                          {diffLines.map((line, lineIdx) => (
+                            <div
+                              key={lineIdx}
+                              className={`flex px-3 ${getDiffLineClass(line)}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-9 shrink-0 select-none pr-3 text-right text-[11px] tabular-nums text-slate-600"
+                              >
+                                {lineIdx + 1}
+                              </span>
+                              <span className="whitespace-pre">{line || " "}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="min-w-max">
+                          {activeLines.map((line, lineIdx) => (
+                            <div
+                              key={lineIdx}
+                              className="flex px-3 hover:bg-white/[0.025]"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-9 shrink-0 select-none pr-3 text-right text-[11px] tabular-nums text-slate-600"
+                              >
+                                {lineIdx + 1}
+                              </span>
+                              <span className="whitespace-pre text-slate-200">
+                                {line || " "}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -538,7 +719,7 @@ export function PrStudio({
                     <button
                       type="button"
                       onClick={handleCopyLocalApply}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.12] px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
                     >
                       {copiedApply ? (
                         <>

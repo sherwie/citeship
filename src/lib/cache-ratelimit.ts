@@ -29,22 +29,22 @@ export interface RateLimitResult {
 }
 
 const globalStore = globalThis as typeof globalThis & {
-  __citeshipScanCache?: Map<string, CachedEntry>;
-  __citeshipRateLimits?: Map<string, number[]>;
+  __citemergeScanCache?: Map<string, CachedEntry>;
+  __citemergeRateLimits?: Map<string, number[]>;
 };
 
 function getScanCacheMap(): Map<string, CachedEntry> {
-  if (!globalStore.__citeshipScanCache) {
-    globalStore.__citeshipScanCache = new Map<string, CachedEntry>();
+  if (!globalStore.__citemergeScanCache) {
+    globalStore.__citemergeScanCache = new Map<string, CachedEntry>();
   }
-  return globalStore.__citeshipScanCache;
+  return globalStore.__citemergeScanCache;
 }
 
 function getRateLimitMap(): Map<string, number[]> {
-  if (!globalStore.__citeshipRateLimits) {
-    globalStore.__citeshipRateLimits = new Map<string, number[]>();
+  if (!globalStore.__citemergeRateLimits) {
+    globalStore.__citemergeRateLimits = new Map<string, number[]>();
   }
-  return globalStore.__citeshipRateLimits;
+  return globalStore.__citemergeRateLimits;
 }
 
 function normalizeDomainKey(domain: string): string {
@@ -179,7 +179,7 @@ function reconstructScanFromRow(row: Record<string, unknown>): ScanResult | null
       criterion: "AI Search Discoverability",
       ours: technicalReadiness.hasLlmsTxt
         ? "Verified llms.txt & schema"
-        : "Ready for CiteShip GEO Pack",
+        : "Ready for CiteMerge GEO Pack",
       theirs: "Standard web metadata",
     },
   ];

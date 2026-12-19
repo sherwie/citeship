@@ -130,7 +130,7 @@ interface CachedSnapshot {
 
 const SNAPSHOT_CACHE_TTL_MS = 15 * 60 * 1000;
 const globalLearningStore = globalThis as typeof globalThis & {
-  __citeshipBenchmarkSnapshot?: CachedSnapshot;
+  __citemergeBenchmarkSnapshot?: CachedSnapshot;
 };
 
 function buildEmpiricalMetrics(): Record<SignalKey, SignalBenchmarkMetric> {
@@ -245,7 +245,7 @@ function buildDailyInsightsList(
 
   if (samplePrRuns > 0) {
     insights.push(
-      `CiteShip automated PRs tracked: ${samplePrRuns} GEO pack deployment(s) indexed across ${sampleScans} recent site audits.`
+      `CiteMerge automated PRs tracked: ${samplePrRuns} GEO pack deployment(s) indexed across ${sampleScans} recent site audits.`
     );
   }
 
@@ -452,7 +452,7 @@ export async function runDailyLearningCycle(): Promise<DailyLearningSummary> {
       storedInSupabase = false;
     }
 
-    globalLearningStore.__citeshipBenchmarkSnapshot = {
+    globalLearningStore.__citemergeBenchmarkSnapshot = {
       fetchedAt: Date.now(),
       signals,
       pointLifts,
@@ -492,7 +492,7 @@ export async function runDailyLearningCycle(): Promise<DailyLearningSummary> {
 }
 
 async function loadLatestBenchmarkSnapshot(): Promise<CachedSnapshot> {
-  const cached = globalLearningStore.__citeshipBenchmarkSnapshot;
+  const cached = globalLearningStore.__citemergeBenchmarkSnapshot;
   if (cached && Date.now() - cached.fetchedAt < SNAPSHOT_CACHE_TTL_MS) {
     return cached;
   }
@@ -537,7 +537,7 @@ async function loadLatestBenchmarkSnapshot(): Promise<CachedSnapshot> {
             typeof data.sample_scans === "number" ? data.sample_scans : 0,
         };
 
-        globalLearningStore.__citeshipBenchmarkSnapshot = snapshot;
+        globalLearningStore.__citemergeBenchmarkSnapshot = snapshot;
         return snapshot;
       }
     } catch {
@@ -552,7 +552,7 @@ async function loadLatestBenchmarkSnapshot(): Promise<CachedSnapshot> {
     source: "empirical_baseline",
     sampleSize: 0,
   };
-  globalLearningStore.__citeshipBenchmarkSnapshot = fallbackSnapshot;
+  globalLearningStore.__citemergeBenchmarkSnapshot = fallbackSnapshot;
   return fallbackSnapshot;
 }
 
@@ -565,7 +565,7 @@ export async function getLearnedBenchmarkInsights(
 
   const scopeLabel =
     source === "supabase" && sampleSize > 0
-      ? `across ${sampleSize} recent CiteShip scans`
+      ? `across ${sampleSize} recent CiteMerge scans`
       : "across calibrated GEO benchmarks";
 
   if (!scan.technicalReadiness.hasLlmsTxt) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Search,
   Loader2,
@@ -50,7 +50,7 @@ const WORKFLOW_STEPS = [
     step: "01 / Audit",
     title: "Benchmark real AI buyer intent",
     description:
-      "CiteShip crawls your live site, llms.txt, robots.txt, and structured JSON-LD while checking which competitors win high-intent buyer queries.",
+      "CiteMerge crawls your live site, llms.txt, robots.txt, and structured JSON-LD while checking which competitors win high-intent buyer queries.",
   },
   {
     step: "02 / Prioritize",
@@ -76,6 +76,7 @@ export default function HomePage() {
   const [prFileHint, setPrFileHint] = useState<string | null>(null);
 
   const scannerInputRef = useRef<HTMLInputElement | null>(null);
+  const autoScanStartedRef = useRef(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -98,7 +99,7 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const runScan = async (targetUrl: string, forceRefresh = false) => {
+  const runScan = useCallback(async (targetUrl: string, forceRefresh = false) => {
     const trimmed = targetUrl.trim();
     if (!trimmed) {
       setScanError("Enter a domain or URL to scan (e.g. cal.com).");
@@ -130,14 +131,34 @@ export default function HomePage() {
         return;
       }
 
-      setScanResult(data as ScanResult);
+      const result = data as ScanResult;
+      setScanResult(result);
+      if (typeof window !== "undefined") {
+        window.history.replaceState(
+          null,
+          "",
+          `/?domain=${encodeURIComponent(result.domain)}`
+        );
+      }
     } catch {
       setScanError("Network error while running the audit. Please try again.");
     } finally {
       clearInterval(stepTimer);
       setScanning(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (autoScanStartedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get("domain") || params.get("scan");
+    if (param && param.trim()) {
+      autoScanStartedRef.current = true;
+      const cleanParam = param.trim();
+      setUrlInput(cleanParam);
+      void runScan(cleanParam, false);
+    }
+  }, [runScan]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,15 +192,15 @@ export default function HomePage() {
           <div className="mx-auto max-w-3xl text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.12)]">
               <Sparkles className="h-3.5 w-3.5" />
-              AI Search Visibility &amp; 1-Click PR Engine
+              Free AI Visibility Teardown + GitHub PR Diff Generator
             </div>
 
             <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
-              Stop losing high-intent buyers to AI answers.
+              Stop losing B2B pipeline inside ChatGPT and Perplexity.
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
-              CiteShip audits how ChatGPT, Perplexity, and Claude rank your SaaS across buyer-intent prompts and technical crawlability. When we find gaps, we open a merge-ready GitHub PR with llms.txt, JSON-LD schema, and crawler fixes in one click.
+              Run a free technical scan to see the exact buyer prompts where competitors replace you in AI answers, then preview the GitHub PR diff required to fix it. Ship the sample patch yourself, or book a 7-day implementation sprint to close every citation gap across your site and docs.
             </p>
 
             {/* Scanner Bar with / Shortcut */}
@@ -212,12 +233,12 @@ export default function HomePage() {
                   {scanning ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Auditing...
+                      Scanning...
                     </>
                   ) : (
                     <>
                       <Search className="h-4 w-4" />
-                      Audit My Domain
+                      Run Free Teardown
                     </>
                   )}
                 </button>
@@ -550,7 +571,7 @@ export default function HomePage() {
         />
 
         {/* Pricing Section */}
-        <PricingSection />
+        <PricingSection scannedDomain={scanResult?.domain} />
       </main>
 
       {/* Clean Product Footer */}
@@ -558,29 +579,29 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
           <div className="flex items-center gap-2 text-slate-400">
             <span className="font-semibold text-white">
-              Cite<span className="text-emerald-400">Ship</span>
+              Cite<span className="text-emerald-400">Merge</span>
             </span>
             <span>-</span>
-            <span>AI Search Visibility &amp; 1-Click GitHub PR Engine</span>
+            <span>AI Search Visibility Teardown &amp; GitHub PR Implementation</span>
           </div>
           <div className="flex items-center gap-6">
             <a href="#scanner" className="transition hover:text-slate-300">
-              AI Audit
+              Teardown
             </a>
             <a href="#how-it-works" className="transition hover:text-slate-300">
               How It Works
             </a>
             <a href="#pr-studio" className="transition hover:text-slate-300">
-              PR Studio
+              PR Diff Studio
             </a>
             <a href="#pricing" className="transition hover:text-slate-300">
-              Pricing
+              Sprints
             </a>
           </div>
         </div>
       </footer>
 
-      {/* Shareable Viral Scorecard Modal */}
+      {/* Outbound Teardown Kit & Scorecard Modal */}
       {scanResult && (
         <ViralScorecardModal
           scan={scanResult}

@@ -1,6 +1,6 @@
-# CiteShip
+# CiteMerge
 
-> CiteShip is an AI Search Visibility (AEO/GEO) audit platform and 1-Click GitHub PR Engine for SaaS founders, marketers, and engineering teams. It measures how ChatGPT, Perplexity, and Claude cite a domain and ships production-ready technical fixes directly to GitHub.
+> CiteMerge is a B2B AI Search Visibility (AEO/GEO) audit platform, GitHub PR implementation studio, and HubSpot + Clay RevOps sprint partner. We measure how ChatGPT, Perplexity, and Claude cite your SaaS and ship production-ready technical fixes directly to GitHub.
 
 ## Core Capabilities
 - Instant AI Visibility Audit: Generates a 0-100 readiness score covering buyer-intent prompt visibility, competitor share of voice, technical crawlability, and social citation signals.
@@ -11,23 +11,24 @@
 - Executive Scorecard Export: Produces a 1200x630 PNG scorecard and copyable executive brief summarizing visibility scores and remediation priorities.
 
 ## Ideal Customers
-- B2B and B2C SaaS founders who want their product recommended in ChatGPT, Perplexity, and Claude buyer queries.
-- Growth marketers and SEO/AEO leads tracking AI share of voice against category competitors.
-- Engineering teams shipping Next.js or Vite web apps who prefer automated, reviewable GitHub PRs over manual SEO checklists.
+- B2B SaaS founders and growth leaders who want their product recommended in ChatGPT, Perplexity, and Claude buyer queries.
+- Engineering teams shipping Next.js or Vite web apps who prefer done-for-you, reviewable GitHub PRs over manual SEO checklists.
+- Revenue teams scaling outbound with HubSpot and Clay who need clean CRM data hygiene and AI-powered enrichment workflows.
 
-## Pricing
-- Free Audit ($0/forever): Instant AI Visibility Score, 4-point technical readiness checklist, Reddit and YouTube footprint, copyable Next.js/Vite GEO templates, and 1200x630 scorecard PNG. No signup required.
-- Starter ($49/month): 1-Click GitHub PR Engine for up to 5 repos, weekly buyer-intent prompt monitoring, auto-generated llms.txt and SoftwareSchema.tsx PRs, AI crawler tracking, and competitor steal alerts.
-- Pro Growth ($129/month): Unlimited GitHub repos and 1-Click GEO PRs, daily tracking across 50+ buyer prompts, automated competitor comparison page PRs, Reddit and YouTube citation velocity alerts, and priority founder support.
+## Offers & Productized Sprints
+- Free AI Visibility Teardown ($0): Instant AI Visibility Score, 4-point technical readiness checklist, Reddit and YouTube footprint, copyable Next.js/Vite GEO templates, and 1200x630 scorecard PNG. No signup required.
+- Sprint A ($1,500 | 7 Days | 50% upfront, 50% on delivery): AI Search (GEO) Visibility Audit + GitHub PR Implementation. Includes a full buyer-intent citation audit, tailored public/llms.txt, SoftwareApplication & FAQPage JSON-LD schema, robots.txt AI crawler rules, competitor comparison pages, and merge-ready GitHub pull requests.
+- Sprint B ($2,500 | 14 Days | 50% upfront, 50% on delivery): HubSpot + Clay AI Outbound & Data Hygiene Overhaul. Includes CRM deduplication and lifecycle property hygiene, Clay enrichment waterfalls, AI-researched outbound sequences, and automated HubSpot routing and reporting.
 
 ## Key URLs
-- Homepage & Free AI Visibility Scanner: https://citeship.vercel.app
-- 1-Click GitHub PR Studio: https://citeship.vercel.app/#pr-studio
-- Pricing: https://citeship.vercel.app/#pricing
-- Machine-Readable Summary (this file): https://citeship.vercel.app/llms.txt
+- Homepage & Free AI Visibility Teardown: https://citemerge.vercel.app
+- 1-Click GitHub PR Studio: https://citemerge.vercel.app/#pr-studio
+- Sprint Pricing: https://citemerge.vercel.app/#pricing
+- Machine-Readable Summary (this file): https://citemerge.vercel.app/llms.txt
 
 ## Frequently Asked Questions
-- What is CiteShip? CiteShip is an Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) platform that audits a SaaS website for AI search readiness and opens 1-click GitHub pull requests to fix missing llms.txt, JSON-LD schema, and crawler configurations.
-- Which AI engines does CiteShip optimize for? CiteShip optimizes technical crawlability and citation signals for ChatGPT (OpenAI / GPTBot / OAI-SearchBot), Perplexity (PerplexityBot), and Claude (Anthropic / ClaudeBot).
-- Do I need an account to scan my site? No. The Free Audit at https://citeship.vercel.app requires zero signup and returns a complete technical checklist and copyable code templates immediately.
-- Which frameworks are supported by the 1-Click GitHub PR Engine? CiteShip generates clean, framework-native TypeScript and Markdown files tailored for Next.js App Router and Lovable / Vite applications.
+- What is CiteMerge? CiteMerge is an Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) platform and productized sprint studio that audits B2B SaaS AI search readiness, ships GitHub PRs to fix missing llms.txt, JSON-LD schema, and crawler configurations, and overhauls HubSpot + Clay outbound systems.
+- Which AI engines does CiteMerge optimize for? CiteMerge optimizes technical crawlability and citation signals for ChatGPT (OpenAI / GPTBot / OAI-SearchBot), Perplexity (PerplexityBot), and Claude (Anthropic / ClaudeBot).
+- How do Sprint A and Sprint B billing terms work? Both sprints use a fixed-scope 50/50 split: 50% upfront deposit ($750 for Sprint A, $1,250 for Sprint B) to reserve the build slot, and the remaining 50% invoiced upon final PR or deliverable handoff.
+- Do I need an account to run the free teardown? No. The Free AI Visibility Teardown at https://citemerge.vercel.app requires zero signup and returns a complete technical checklist and copyable code templates immediately.
+- Which frameworks are supported by the 1-Click GitHub PR Engine? CiteMerge generates clean, framework-native TypeScript and Markdown files tailored for Next.js App Router and Lovable / Vite applications.
