@@ -10,6 +10,7 @@ import {
   Mail,
   CalendarCheck,
   ShieldCheck,
+  Repeat,
 } from "lucide-react";
 
 interface PricingSectionProps {
@@ -31,6 +32,12 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
       : "Wise / Revolut Invoice Request: CiteMerge Sprint"
   );
   const invoiceMailto = `mailto:${invoiceEmail}?subject=${invoiceSubject}`;
+  const retainerSubject = encodeURIComponent(
+    scannedDomain
+      ? `Continuous Citation Ship ($1,500/mo): ${scannedDomain}`
+      : "Continuous Citation Ship ($1,500/mo) Inquiry"
+  );
+  const retainerMailto = `mailto:${invoiceEmail}?subject=${retainerSubject}`;
 
   const handleCheckout = async (plan: "sprint_a" | "sprint_b") => {
     setCheckoutError(null);
@@ -76,7 +83,7 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
           Fixed-Scope Implementation Sprints
         </span>
         <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          No retainers. No slide-deck audits. Ready-to-merge code and clean pipeline.
+          No mandatory retainers. No slide-deck audits. Ready-to-merge code and clean pipeline.
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
           Start with a live self-serve diagnostic at $0, then choose a fixed-price sprint delivered in 7 to 14 days.
@@ -148,15 +155,16 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
             50% upfront, 50% on delivery
           </p>
           <p className="mt-2.5 text-xs font-semibold leading-snug text-white">
-            AI Search (GEO) Visibility Audit + GitHub PR Implementation
+            Commercial Answer Architecture + GitHub PR Implementation
           </p>
 
           <ul className="mt-5 flex-1 space-y-2.5 text-xs text-slate-200">
             {[
               "Benchmarks ChatGPT, Perplexity, and Claude against 3 competitors",
-              "Ships ready-to-merge PRs (JSON-LD schema, structured comparison pages, llms.txt, entity fixes)",
-              "AI crawler access rules (GPTBot, PerplexityBot, ClaudeBot)",
-              "Auto-generated HD teardown video + post-merge verification scan",
+              "Ready-to-merge GitHub PRs: commercial /vs/ comparison pages, structured spec tables, SSR fixes, and JSON-LD schema",
+              "AI crawler access rules (GPTBot, PerplexityBot, ClaudeBot) + llms.txt entity index",
+              "Third-Party Citation Gap Hit-List & 30-day multi-run verification",
+              "Auto-generated HD teardown video for engineering sign-off",
             ].map((feat) => (
               <li key={feat} className="flex items-start gap-2">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -232,6 +240,36 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
             )}
           </button>
         </div>
+      </div>
+
+      {/* Post-Sprint Retainer Callout Strip */}
+      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-500/25 bg-[#0C1220]/90 px-5 py-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10">
+            <Repeat className="h-4 w-4 text-emerald-400" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-semibold text-white">
+                Post-Sprint Retainer
+              </p>
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                Optional
+              </span>
+            </div>
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-300">
+              Optional Continuous Citation Ship ($1,500/mo after Sprint A): 2 new /vs/ or docs PRs, 1 comparison walkthrough video with transcript, and monthly multi-run verification to compound category share.
+            </p>
+          </div>
+        </div>
+
+        <a
+          href={retainerMailto}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-emerald-500/30 bg-emerald-500/[0.1] px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 md:self-center"
+        >
+          Ask About Monthly
+          <ArrowRight className="h-3.5 w-3.5" />
+        </a>
       </div>
 
       {/* Billing & Invoice Trust Bar */}

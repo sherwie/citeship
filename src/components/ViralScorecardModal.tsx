@@ -13,6 +13,7 @@ import {
   User,
   Image as ImageIcon,
   MessageSquare,
+  ShieldCheck,
 } from "lucide-react";
 import { type ScanResult } from "@/types/scan";
 import { TeardownVideoStudio } from "@/components/TeardownVideoStudio";
@@ -23,7 +24,7 @@ interface ViralScorecardModalProps {
   onClose: () => void;
 }
 
-type KitTab = "dm" | "followup" | "x" | "reddit";
+type KitTab = "touch1" | "touch2" | "linkedin" | "x" | "reddit";
 type MediaMode = "video" | "scorecard";
 
 function drawRoundedRect(
@@ -56,7 +57,7 @@ export function ViralScorecardModal({
 }: ViralScorecardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [mediaMode, setMediaMode] = useState<MediaMode>("video");
-  const [postTab, setPostTab] = useState<KitTab>("dm");
+  const [postTab, setPostTab] = useState<KitTab>("touch1");
   const [prospectFirstName, setProspectFirstName] = useState("");
   const [origin, setOrigin] = useState("https://citemerge.com");
   const [copiedPost, setCopiedPost] = useState(false);
@@ -102,18 +103,66 @@ export function ViralScorecardModal({
   const gapCount = todoCount > 0 ? todoCount : 3;
   const prospectName = prospectFirstName.trim() || "[Name]";
 
-  const subjectLine = `ChatGPT + Perplexity skipped ${scan.brandName}`;
+  const rawCompASlug = compA
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const compASlug =
+    compA.toLowerCase() === "your top competitor" || !rawCompASlug
+      ? "competitor"
+      : rawCompASlug;
 
-  const dmMessageText = [
+  const sanitizeNoLinkText = (value: string) =>
+    value
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\bmailto:\S+/gi, "")
+      .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "")
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/\bwww\.\S+/gi, "")
+      .replace(
+        /\b([a-zA-Z0-9-]+)\.(com|io|co|ai|app|dev|org|net|so|gg|xyz|us|uk|de|fr)\b/gi,
+        "$1"
+      )
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+  const touch1ProspectName = sanitizeNoLinkText(prospectFirstName) || "[Name]";
+  const touch1Brand = sanitizeNoLinkText(scan.brandName) || "your brand";
+  const touch1CompA = sanitizeNoLinkText(compA) || "your top competitor";
+  const touch1CompB = sanitizeNoLinkText(compB) || "category leaders";
+  const touch1Prompt = sanitizeNoLinkText(stolenPrompt) || "your core category";
+  const isFullyCited = totalPrompts > 0 && citedCount === totalPrompts;
+
+  const subjectLine = isFullyCited
+    ? `Quick AI visibility upgrade for ${touch1Brand}`
+    : `ChatGPT + Perplexity skipped ${touch1Brand}`;
+  const touch2SubjectLine = `Re: ${subjectLine}`;
+
+  const touch1EmailText = isFullyCited
+    ? [
+        `Hey ${touch1ProspectName},`,
+        `I audited AI search visibility today. Your team is already showing up for "${touch1Prompt}", and I spotted ${gapCount} technical/comparison upgrades to lock in category share against ${touch1CompA}.`,
+        `I drafted a ready-to-merge GitHub PR (competitor comparison page + schema) plus a 24-second video breakdown. Mind if I send it over?`,
+      ].join("\n\n")
+    : [
+        `Hey ${touch1ProspectName},`,
+        `I audited AI search visibility for "${touch1Prompt}" today. ChatGPT and Perplexity recommended ${touch1CompA} and ${touch1CompB}, and skipped ${touch1Brand}.`,
+        `I ran a quick technical GEO scan, found ${gapCount} concrete gaps, and drafted a ready-to-merge GitHub PR (competitor comparison page + schema) plus a 24-second video breakdown. Mind if I send it over?`,
+      ].join("\n\n");
+
+  const touch2EmailText = [
+    `Hey ${prospectName},`,
+    `Here is the 24-second AI visibility teardown video (attached) and the live interactive breakdown + sample GitHub PR diff for ${scan.brandName}: ${teardownUrl}`,
+    `An engineer can merge the sample /vs/ comparison page and schema patch in 10 minutes for free.`,
+    `If you want us to fix your top 10 buyer prompts and ship the full PR pack in 7 days, just reply "sprint" and I will send the scope.`,
+  ].join("\n\n");
+
+  const linkedInDmText = [
     `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. They recommended ${compA} and ${compB}, and skipped ${scan.brandName}.`,
-    `I ran a quick technical GEO scan on your docs/site and found ${gapCount} concrete schema/citation gaps causing it.`,
-    `Generated a 24-second AI visibility teardown video and drafted the exact GitHub PR fix here: ${teardownUrl}`,
-    `Happy to send over the PR for free, or walk through fixing your top 10 buyer prompts next week.`,
-  ].join("\n");
-
-  const videoFollowUpText = [
-    `Hey ${prospectName}, quick bump in case the 24-second AI visibility teardown video (${compA} vs ${scan.brandName}) got buried.`,
-    `The sample GitHub PR diff is still free to grab here whenever your team wants to ship it: ${teardownUrl}`,
+    `I ran a quick technical GEO scan and found ${gapCount} concrete gaps (/vs/${compASlug} comparison page, schema, and citation gaps).`,
+    `Here is the 24-second teardown video (attached) plus the live interactive breakdown and sample GitHub PR diff: ${teardownUrl}`,
+    `An engineer can merge the sample patch in 10 minutes for free. Want the full top-10 prompt PR pack shipped in 7 days? Reply "sprint" and I will send the scope.`,
   ].join("\n\n");
 
   const xPostText = `Just ran an AI Search visibility teardown on ${scan.domain} with CiteMerge:
@@ -125,7 +174,7 @@ ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr
 
 ${
   citedCount < totalPrompts
-    ? `Right now ${compA} is winning those AI recommendations. Drafted the llms.txt + JSON-LD PR diff to close the gap.`
+    ? `Right now ${compA} is winning those AI recommendations. Drafted the /vs/${compASlug} comparison + JSON-LD PR diff to close the gap.`
     : `Strong AI citation footprint across ChatGPT and Perplexity.`
 }
 
@@ -500,15 +549,16 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleCopySubject = async () => {
-    await navigator.clipboard.writeText(subjectLine);
+  const handleCopySubject = async (text: string) => {
+    await navigator.clipboard.writeText(text);
     setCopiedSubject(true);
     setTimeout(() => setCopiedSubject(false), 2000);
   };
 
   const getActiveText = () => {
-    if (postTab === "dm") return dmMessageText;
-    if (postTab === "followup") return videoFollowUpText;
+    if (postTab === "touch1") return touch1EmailText;
+    if (postTab === "touch2") return touch2EmailText;
+    if (postTab === "linkedin") return linkedInDmText;
     if (postTab === "x") return xPostText;
     return redditPostText;
   };
@@ -520,10 +570,12 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
   };
 
   const copyButtonLabel =
-    postTab === "dm"
-      ? "Copy 4-Line Message"
-      : postTab === "followup"
-      ? "Copy Follow-Up"
+    postTab === "touch1"
+      ? "Copy Touch 1 Email"
+      : postTab === "touch2"
+      ? "Copy Touch 2 Email"
+      : postTab === "linkedin"
+      ? "Copy LinkedIn DM"
       : "Copy Post Text";
 
   return (
@@ -657,7 +709,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
                     </span>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your outbound email, LinkedIn DM, X post, or video thumbnail.
+                    Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your Touch 2 follow-up, LinkedIn DM, X post, or video thumbnail.
                   </p>
                 </div>
 
@@ -681,38 +733,57 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
               <button
                 type="button"
                 onClick={() => {
-                  setPostTab("dm");
+                  setPostTab("touch1");
                   setCopiedPost(false);
+                  setCopiedSubject(false);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                  postTab === "dm"
+                  postTab === "touch1"
                     ? "bg-emerald-500/20 text-emerald-300"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
                 <Mail className="h-3 w-3" />
-                4-Line DM / Email
+                Touch 1 (No Links)
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setPostTab("followup");
+                  setPostTab("touch2");
                   setCopiedPost(false);
+                  setCopiedSubject(false);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                  postTab === "followup"
+                  postTab === "touch2"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Video className="h-3 w-3" />
+                Touch 2 (Video + PR)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPostTab("linkedin");
+                  setCopiedPost(false);
+                  setCopiedSubject(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                  postTab === "linkedin"
                     ? "bg-emerald-500/20 text-emerald-300"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
                 <MessageSquare className="h-3 w-3" />
-                Video Follow-Up
+                LinkedIn DM
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setPostTab("x");
                   setCopiedPost(false);
+                  setCopiedSubject(false);
                 }}
                 className={`rounded-md px-2.5 py-1 font-medium transition ${
                   postTab === "x"
@@ -727,6 +798,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
                 onClick={() => {
                   setPostTab("reddit");
                   setCopiedPost(false);
+                  setCopiedSubject(false);
                 }}
                 className={`rounded-md px-2.5 py-1 font-medium transition ${
                   postTab === "reddit"
@@ -757,8 +829,18 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
             </button>
           </div>
 
-          {postTab === "dm" && (
+          {postTab === "touch1" && (
             <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" />
+                  Inbox-Safe: Zero Links in Touch 1
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Plain-Text Cold Email | Send First
+                </span>
+              </div>
+
               <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2">
                 <div className="min-w-0 text-xs">
                   <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
@@ -768,7 +850,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
                 </div>
                 <button
                   type="button"
-                  onClick={handleCopySubject}
+                  onClick={() => handleCopySubject(subjectLine)}
                   className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-[#111A2E] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-[#16223B]"
                 >
                   {copiedSubject ? (
@@ -786,18 +868,56 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
               </div>
 
               <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
-                {dmMessageText}
+                {touch1EmailText}
               </pre>
             </div>
           )}
 
-          {postTab === "followup" && (
+          {postTab === "touch2" && (
+            <div className="mt-3 space-y-3">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                After Reply or 3-Day Follow-Up | Attach 24s HD Video + Live Link
+              </p>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0C1220] px-3 py-2">
+                <div className="min-w-0 text-xs">
+                  <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Subject
+                  </span>
+                  <span className="font-medium text-white">{touch2SubjectLine}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopySubject(touch2SubjectLine)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-[#111A2E] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-[#16223B]"
+                >
+                  {copiedSubject ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
+                {touch2EmailText}
+              </pre>
+            </div>
+          )}
+
+          {postTab === "linkedin" && (
             <div className="mt-3 space-y-2">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                3-Day Bump | LinkedIn DM or Email Reply
+                LinkedIn DM | Link + Attached 24s MP4 Video Supported
               </p>
               <pre className="whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-[#0C1220]/90 p-3.5 font-sans text-xs leading-6 text-slate-200">
-                {videoFollowUpText}
+                {linkedInDmText}
               </pre>
             </div>
           )}

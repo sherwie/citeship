@@ -1,8 +1,13 @@
+import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
-import { buildGeoPackFiles } from "@/lib/geo-templates";
+import {
+  buildGeoPackFiles,
+  sanitizeInlineMarkdown,
+} from "@/lib/geo-templates";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { normalizeDomainInput } from "@/lib/utils";
 import { type GeneratePrResponse } from "@/types/scan";
 
 export const runtime = "nodejs";
@@ -62,6 +67,23 @@ const generatePrSchema = z.object({
       })
     )
     .optional(),
+  missingPrompts: z
+    .array(
+      z.object({
+        prompt: z.string().trim().min(1),
+        competitorStole: z.string().trim().nullable(),
+        topSources: z
+          .array(
+            z.object({
+              title: z.string().trim(),
+              url: z.string().trim().min(1),
+            })
+          )
+          .max(20),
+      })
+    )
+    .max(50)
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -77,6 +99,22 @@ export async function POST(request: Request) {
     }
 
     const data = parsed.data;
+
+    let normalizedDomain: string;
+    try {
+      normalizedDomain = normalizeDomainInput(data.domain).domain;
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Please enter a public domain name (e.g. cal.com or resend.com).",
+        },
+        { status: 400 }
+      );
+    }
+
     const token = data.githubToken || process.env.GITHUB_TOKEN;
 
     if (!token) {
@@ -119,10 +157,10 @@ export async function POST(request: Request) {
       existingRobotsTxt = null;
     }
 
-    // 3. Build the 4 GEO pack files
+    // 3. Build the 5 Commercial Answer Architecture GEO pack files
     const files = buildGeoPackFiles(
       {
-        domain: data.domain,
+        domain: normalizedDomain,
         brandName: data.brandName,
         niche: data.niche,
         tagline: data.tagline,
@@ -138,6 +176,7 @@ export async function POST(request: Request) {
         socialLinks: data.socialLinks,
         comparisonMatrix: data.comparisonMatrix,
         faqs: data.faqs,
+        missingPrompts: data.missingPrompts,
       },
       data.framework
     );
@@ -157,9 +196,10 @@ export async function POST(request: Request) {
     });
     const baseTreeSha = baseCommit.data.tree.sha;
 
-    // 5. Create branch citemerge/geo-pack-<timestamp>
+    // 5. Create branch citemerge/geo-pack-<timestamp>-<rand>
     const timestamp = Math.floor(Date.now() / 1000);
-    const branchName = `citemerge/geo-pack-${timestamp}`;
+    const rand = randomBytes(2).toString("hex");
+    const branchName = `citemerge/geo-pack-${timestamp}-${rand}`;
 
     await octokit.git.createRef({
       owner,
@@ -193,10 +233,14 @@ export async function POST(request: Request) {
       tree: treeEntries,
     });
 
+    const safePlainBrand = data.brandName.replace(/[\r\n]+/g, " ").trim();
+    const safeBrandMd = sanitizeInlineMarkdown(data.brandName);
+    const safeDomainMd = sanitizeInlineMarkdown(normalizedDomain);
+
     const newCommit = await octokit.git.createCommit({
       owner,
       repo,
-      message: `feat(geo): add CiteMerge AI Search visibility pack for ${data.brandName}`,
+      message: `feat(geo): add CiteMerge AI Search visibility pack for ${safePlainBrand}`,
       tree: newTree.data.sha,
       parents: [baseCommitSha],
     });
@@ -210,17 +254,27 @@ export async function POST(request: Request) {
 
     // 7. Open the live Pull Request
     const prBody = [
-      `## CiteMerge AI Search Visibility Pack (${data.brandName})`,
+      `## CiteMerge Commercial Answer Architecture Pack (${safeBrandMd})`,
       "",
-      `This PR adds structured Generative Engine Optimization (GEO) assets so ChatGPT, Perplexity, Claude, and Gemini can accurately discover and recommend **${data.brandName}** (${data.domain}).`,
+      `This PR ships **Commercial Answer Architecture** for **${safeBrandMd}** (${safeDomainMd}) so ChatGPT, Perplexity, Claude, and Gemini can accurately discover, verify, and cite your product:`,
+      "",
+      "- **Commercial `/vs/` comparison page** with executive Quick Answer verdict, feature & pricing spec matrix, balanced Best For decision cards, and XSS-safe `FAQPage` JSON-LD",
+      "- **Citation roadmap** (`docs/citemerge-citation-roadmap.md`) mapping competitor-won prompt gaps, third-party URLs cited instead, and a 7-day authority plan",
+      "- **`public/llms.txt`** structured product dossier aligned with the live `/vs/` route",
+      "- **`SoftwareSchema.tsx`** (`SoftwareApplication` + `FAQPage` JSON-LD)",
+      "- **`public/robots.txt`** explicit allowlist for AI search crawlers",
       "",
       "### Files Included",
-      ...files.map((f) => `- \`${f.path}\`: ${f.description}`),
+      ...files.map(
+        (f) => `- \`${f.path}\`: ${sanitizeInlineMarkdown(f.description)}`
+      ),
       "",
-      "### Next Step",
+      "### Next Steps",
       data.framework === "nextjs"
         ? "- Render `<SoftwareSchema />` inside your `src/app/layout.tsx` `<head>` or `<body>`."
-        : "- Mount `<SoftwareSchema />` once inside `src/App.tsx` and wire the new Compare page in your router.",
+        : "- Mount `<SoftwareSchema />` once inside `src/App.tsx` and wire the new `/vs/` comparison page in your router.",
+      "- Link the new `/vs/` comparison route from your footer/navigation and `sitemap.xml`.",
+      "- Follow `docs/citemerge-citation-roadmap.md` for the 7-day external authority actions and `n=20` post-merge verification checklist.",
       "",
       "_Generated automatically by [CiteMerge](https://citemerge.com)._",
     ].join("\n");
@@ -228,7 +282,7 @@ export async function POST(request: Request) {
     const pr = await octokit.pulls.create({
       owner,
       repo,
-      title: `feat(geo): Add AI Search Visibility Pack (${data.brandName})`,
+      title: `feat(geo): Add Commercial Answer Architecture Pack (${safePlainBrand})`,
       head: branchName,
       base: baseBranch,
       body: prBody,

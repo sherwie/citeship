@@ -108,7 +108,10 @@ function sceneOpacity(t: number, start: number, end: number, fadeIn = 0.42, fade
 
 function slugify(value: string): string {
   const cleaned = value
+    .trim()
     .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return cleaned || "top-competitor";
@@ -658,6 +661,9 @@ function drawScene2Competitors(ctx: CanvasRenderingContext2D, data: DerivedScene
   const headP = easeOutQuart(segment(t, 4.95, 5.55));
   const cardP = easeOutQuart(segment(t, 5.2, 5.85));
   const barP = easeInOutCubic(segment(t, 6.75, 8.65));
+  const citedCount = data.scan.promptAudit.filter((p) => p.cited).length;
+  const totalPrompts = data.scan.promptAudit.length;
+  const isFullyCited = totalPrompts > 0 && citedCount === totalPrompts;
 
   ctx.save();
   ctx.globalAlpha = op;
@@ -671,7 +677,9 @@ function drawScene2Competitors(ctx: CanvasRenderingContext2D, data: DerivedScene
   ctx.font = `800 42px ${FONT_SANS}`;
   const heading = truncateText(
     ctx,
-    `Who AI engines recommended instead of ${data.scan.brandName}`,
+    isFullyCited
+      ? `How AI engines ranked ${data.scan.brandName} vs rivals`
+      : `Who AI engines recommended instead of ${data.scan.brandName}`,
     CANVAS_W - 112
   );
   ctx.fillStyle = "#FFFFFF";
@@ -746,14 +754,23 @@ function drawScene2Competitors(ctx: CanvasRenderingContext2D, data: DerivedScene
       pill: "RECOMMENDED",
       isMissing: false,
     },
-    {
-      delay: 6.3,
-      rank: "!",
-      title: `MISSING: ${data.scan.brandName}`,
-      meta: "Omitted from buyer shortlist despite active category fit",
-      pill: "SKIPPED IN ANSWER",
-      isMissing: true,
-    },
+    isFullyCited
+      ? {
+          delay: 6.3,
+          rank: "OK",
+          title: `CITED: ${data.scan.brandName}`,
+          meta: "Cited across audited prompts; fortify /vs/ pages to lock in share",
+          pill: "CITED IN ANSWER",
+          isMissing: false,
+        }
+      : {
+          delay: 6.3,
+          rank: "!",
+          title: `MISSING: ${data.scan.brandName}`,
+          meta: "Omitted from buyer shortlist despite active category fit",
+          pill: "SKIPPED IN ANSWER",
+          isMissing: true,
+        },
   ];
 
   rows.forEach((row, idx) => {
@@ -844,12 +861,11 @@ function drawScene2Competitors(ctx: CanvasRenderingContext2D, data: DerivedScene
   ctx.font = `700 14px ${FONT_MONO}`;
   ctx.fillText("SHARE OF VOICE", sovX + 28, sovY + 30);
 
-  const citedCount = data.scan.promptAudit.filter((p) => p.cited).length;
   ctx.textAlign = "right";
   ctx.fillStyle = "#94A3B8";
   ctx.font = `600 14px ${FONT_MONO}`;
   ctx.fillText(
-    `${citedCount} / ${data.scan.promptAudit.length} prompts owned by ${data.scan.brandName}`,
+    `${citedCount} / ${totalPrompts} prompts owned by ${data.scan.brandName}`,
     sovX + sovW - 28,
     sovY + 30
   );
@@ -1246,33 +1262,35 @@ function drawScene4PrDiff(ctx: CanvasRenderingContext2D, data: DerivedSceneData,
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#64748B";
   ctx.font = `500 13px ${FONT_MONO}`;
-  ctx.fillText("GEO Visibility PR  |  4 files added", winX + 114 + branchW, winY + 26);
+  ctx.fillText("GEO Visibility PR  |  5 files added", winX + 114 + branchW, winY + 26);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#34D399";
   ctx.font = `700 13px ${FONT_MONO}`;
-  ctx.fillText("+4 files  -0", winX + winW - 24, winY + 26);
+  ctx.fillText("+5 files  -0", winX + winW - 24, winY + 26);
 
-  // Diff lines
+  // Diff lines (5-file Commercial Answer Architecture pack)
   const lines: Array<{ kind: "file" | "add"; text: string; num?: string }> = [
     { kind: "file", text: "diff --git a/public/llms.txt b/public/llms.txt" },
     { kind: "add", num: "01", text: `+ # ${data.scan.brandName}` },
     { kind: "add", num: "02", text: `+ > ${data.taglineSnippet}` },
-    { kind: "file", text: "diff --git a/components/SoftwareSchema.tsx b/components/SoftwareSchema.tsx" },
+    { kind: "file", text: "diff --git a/src/components/SoftwareSchema.tsx b/src/components/SoftwareSchema.tsx" },
     { kind: "add", num: "04", text: '+ "@context": "https://schema.org",' },
     { kind: "add", num: "05", text: '+ "@type": "SoftwareApplication",' },
     { kind: "file", text: "diff --git a/public/robots.txt b/public/robots.txt" },
     { kind: "add", num: "01", text: "+ User-agent: GPTBot / PerplexityBot / ClaudeBot" },
     { kind: "add", num: "02", text: "+ Allow: /" },
-    { kind: "file", text: `diff --git a/app/compare/${data.compASlug}/page.tsx` },
-    { kind: "add", num: "01", text: `+ /compare/${data.compASlug}` },
+    { kind: "file", text: `diff --git a/src/app/vs/${data.compASlug}/page.tsx b/src/app/vs/${data.compASlug}/page.tsx` },
+    { kind: "add", num: "01", text: `+ /vs/${data.compASlug} (Executive Verdict + Spec Matrix)` },
+    { kind: "file", text: "diff --git a/docs/citemerge-citation-roadmap.md b/docs/citemerge-citation-roadmap.md" },
+    { kind: "add", num: "01", text: "+ # Citation Roadmap & n=20 Post-Merge Verification" },
   ];
 
-  const rowH = 29;
-  const startY = winY + 62;
+  const rowH = 24;
+  const startY = winY + 58;
 
   lines.forEach((line, idx) => {
-    const lineStart = 15.5 + idx * 0.19;
+    const lineStart = 15.5 + idx * 0.16;
     const lp = easeOutCubic(segment(t, lineStart, lineStart + 0.28));
     if (lp <= 0.002) return;
 
@@ -1286,7 +1304,7 @@ function drawScene4PrDiff(ctx: CanvasRenderingContext2D, data: DerivedSceneData,
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#94A3B8";
-      ctx.font = `600 13px ${FONT_MONO}`;
+      ctx.font = `600 12px ${FONT_MONO}`;
       ctx.fillText(truncateText(ctx, line.text, winW - 56), winX + 24, ry + rowH / 2 - 1);
     } else {
       ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
@@ -1300,13 +1318,13 @@ function drawScene4PrDiff(ctx: CanvasRenderingContext2D, data: DerivedSceneData,
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "rgba(52, 211, 153, 0.55)";
-      ctx.font = `500 13px ${FONT_MONO}`;
+      ctx.font = `500 12px ${FONT_MONO}`;
       ctx.fillText(line.num || "", winX + 44, ry + rowH / 2 - 1);
 
       // Code text
       ctx.textAlign = "left";
       ctx.fillStyle = "#A7F3D0";
-      ctx.font = `600 15px ${FONT_MONO}`;
+      ctx.font = `600 13.5px ${FONT_MONO}`;
       ctx.fillText(truncateText(ctx, line.text, winW - 92), winX + 62, ry + rowH / 2 - 1);
     }
     ctx.restore();
@@ -1316,7 +1334,10 @@ function drawScene4PrDiff(ctx: CanvasRenderingContext2D, data: DerivedSceneData,
 
   // Floating Projected Score Badge
   if (badgeP > 0.002) {
-    const label = `Projected Score: ${data.scan.visibilityScore} -> ${data.scan.projectedScoreAfterPr} (+${data.prLift} pts)`;
+    const label =
+      data.prLift === 0
+        ? `Projected Score: ${data.scan.projectedScoreAfterPr} / 100 (Defend Lead)`
+        : `Projected Score: ${data.scan.visibilityScore} -> ${data.scan.projectedScoreAfterPr} (+${data.prLift} pts)`;
     ctx.save();
     ctx.globalAlpha *= badgeP;
     ctx.font = `800 22px ${FONT_SANS}`;

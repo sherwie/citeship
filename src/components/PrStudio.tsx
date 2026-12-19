@@ -139,6 +139,18 @@ export function PrStudio({
     tagline.trim() ||
     "Automated developer infrastructure for modern product teams.";
 
+  const missingPrompts = useMemo(
+    () =>
+      scan?.promptAudit
+        .filter((p) => !p.cited)
+        .map((p) => ({
+          prompt: p.prompt,
+          competitorStole: p.competitorStole,
+          topSources: p.topSources,
+        })),
+    [scan]
+  );
+
   const generatedFiles = useMemo(() => {
     const previewCompetitors =
       competitorsList.length > 0 ? competitorsList : ["Linear", "Jira"];
@@ -159,6 +171,7 @@ export function PrStudio({
         socialLinks: scan?.socialLinks,
         comparisonMatrix: scan?.comparisonMatrix,
         faqs: scan?.faqs,
+        missingPrompts,
       },
       framework
     );
@@ -169,6 +182,7 @@ export function PrStudio({
     previewTagline,
     competitorsList,
     scan,
+    missingPrompts,
     framework,
   ]);
 
@@ -273,6 +287,7 @@ export function PrStudio({
           socialLinks: scan?.socialLinks?.filter(Boolean),
           comparisonMatrix: scan?.comparisonMatrix,
           faqs: scan?.faqs,
+          missingPrompts,
         }),
       });
 
@@ -304,7 +319,7 @@ export function PrStudio({
               Ship Your AI Visibility Pack Directly to GitHub
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Inspect every generated file or unified PR diff, apply all four locally in one terminal command, or open a merge-ready Pull Request on{" "}
+              Inspect every generated file or unified PR diff, apply all {generatedFiles.length} locally in one terminal command, or open a merge-ready Pull Request on{" "}
               <code className="font-mono text-xs text-emerald-300">
                 citemerge/geo-pack-*
               </code>
@@ -357,7 +372,7 @@ export function PrStudio({
               <div className="space-y-4 lg:col-span-7">
                 <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111A2E] px-3 py-1.5 text-xs font-medium text-slate-300">
                   <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                  Ready to generate your custom 4-file GEO Pack
+                  Ready to generate your custom {generatedFiles.length}-file GEO Pack
                 </div>
                 <h3 className="text-xl font-semibold tracking-tight text-white">
                   Run an audit first, or load a live example in one click.
@@ -371,7 +386,11 @@ export function PrStudio({
                   <code className="font-mono text-xs text-emerald-300">
                     SoftwareApplication
                   </code>{" "}
-                  JSON-LD, and competitor comparison page directly from your live product copy, pricing, integrations, and FAQs.
+                  JSON-LD, commercial{" "}
+                  <code className="font-mono text-xs text-emerald-300">
+                    /vs/
+                  </code>{" "}
+                  comparison page, and citation roadmap directly from your live product copy, pricing, integrations, and FAQs.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -438,8 +457,12 @@ export function PrStudio({
                       note: "SoftwareApplication + FAQPage JSON-LD",
                     },
                     {
-                      path: "src/app/compare/[rival]/page.tsx",
-                      note: "Side-by-side buyer comparison route",
+                      path: "src/app/vs/[rival]/page.tsx",
+                      note: "Commercial /vs/ comparison page + FAQPage",
+                    },
+                    {
+                      path: "docs/citemerge-citation-roadmap.md",
+                      note: "Citation hit-list & n=20 checklist",
                     },
                   ].map((item) => (
                     <li
@@ -471,7 +494,7 @@ export function PrStudio({
                       citemerge/geo-pack
                     </span>
                     <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                      4 files
+                      {generatedFiles.length} files
                     </span>
                   </div>
                   <span className="font-mono text-[11px] text-slate-500">
@@ -550,7 +573,7 @@ export function PrStudio({
                               PR Diff
                             </p>
                             <p className="truncate font-mono text-[10px] text-slate-400">
-                              Unified 4-file patch
+                              Unified {generatedFiles.length}-file patch
                             </p>
                           </div>
                         </div>
@@ -616,7 +639,7 @@ export function PrStudio({
                         </p>
                         <p className="truncate text-[11px] text-slate-500">
                           {previewMode === "diff"
-                            ? "Sample unified GitHub Pull Request diff across all 4 files."
+                            ? `Sample unified GitHub Pull Request diff across all ${generatedFiles.length} files.`
                             : activeFile.description}
                         </p>
                       </div>
@@ -713,7 +736,7 @@ export function PrStudio({
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        Run inside your project root to write all 4 generated files in 2 seconds.
+                        Run inside your project root to write all {generatedFiles.length} generated files in 2 seconds.
                       </p>
                     </div>
                     <button
@@ -916,7 +939,7 @@ export function PrStudio({
                     ) : (
                       <>
                         <GitPullRequest className="h-4 w-4" />
-                        Open 1-Click GitHub PR (4 Files)
+                        Open 1-Click GitHub PR ({generatedFiles.length} Files)
                       </>
                     )}
                   </button>

@@ -144,6 +144,15 @@ export interface GeneratedFile {
   content: string;
 }
 
+export interface PromptGapEvidence {
+  prompt: string;
+  competitorStole: string | null;
+  topSources: Array<{
+    title: string;
+    url: string;
+  }>;
+}
+
 export interface GeneratePrRequest {
   repo: string;
   githubToken?: string;
@@ -164,6 +173,7 @@ export interface GeneratePrRequest {
   socialLinks?: string[];
   comparisonMatrix?: ComparisonRow[];
   faqs?: FaqItem[];
+  missingPrompts?: PromptGapEvidence[];
 }
 
 export interface GeneratePrResponse {

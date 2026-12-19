@@ -607,7 +607,7 @@ export async function getLearnedBenchmarkInsights(
   const primaryComp = scan.competitors[0] || "category leaders";
   if (uncitedComparisonCount > 0) {
     insights.push(
-      `${uncitedComparisonCount} high-intent comparison/alternative prompt(s) currently favor ${primaryComp}; publishing a dedicated /compare page recovers est. +${pointLifts.comparisonPage} pts.`
+      `${uncitedComparisonCount} high-intent comparison/alternative prompt(s) currently favor ${primaryComp}; publishing a dedicated /vs/ page recovers est. +${pointLifts.comparisonPage} pts.`
     );
   }
 
