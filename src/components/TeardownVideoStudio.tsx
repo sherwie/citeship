@@ -67,7 +67,8 @@ const SCENES: SceneDef[] = [
 ];
 
 const CANDIDATE_MIME_TYPES = [
-  "video/mp4;codecs=avc1.42E01E",
+  "video/mp4;codecs=avc1.42E01F",
+  "video/mp4;codecs=avc1.64001f",
   "video/mp4",
   "video/webm;codecs=vp9",
   "video/webm;codecs=vp8",
@@ -864,8 +865,16 @@ function drawScene2Competitors(ctx: CanvasRenderingContext2D, data: DerivedScene
   ctx.textAlign = "right";
   ctx.fillStyle = "#94A3B8";
   ctx.font = `600 14px ${FONT_MONO}`;
+  const ownerBrandLabel =
+    data.scan.brandName.length > 44
+      ? data.scan.brandName.slice(0, 41).trimEnd() + "..."
+      : data.scan.brandName;
   ctx.fillText(
-    `${citedCount} / ${totalPrompts} prompts owned by ${data.scan.brandName}`,
+    truncateText(
+      ctx,
+      `${citedCount} / ${totalPrompts} prompts owned by ${ownerBrandLabel}`,
+      sovW - 240
+    ),
     sovX + sovW - 28,
     sovY + 30
   );
@@ -1515,7 +1524,7 @@ function drawScene5Cta(ctx: CanvasRenderingContext2D, data: DerivedSceneData, t:
   ctx.fillStyle = "#64748B";
   ctx.font = `600 13px ${FONT_MONO}`;
   ctx.fillText(
-    "ZERO RETAINERS  |  READY-TO-MERGE GITHUB PR  |  POST-MERGE VERIFICATION SCAN",
+    "NO MANDATORY RETAINERS  |  READY-TO-MERGE GITHUB PR  |  POST-MERGE VERIFICATION SCAN",
     CANVAS_W / 2,
     618
   );
@@ -1824,14 +1833,15 @@ export function TeardownVideoStudio({
       window.clearTimeout(exportFinishTimerRef.current);
       exportFinishTimerRef.current = null;
     }
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+    const activeRecorder = recorderRef.current;
+    recorderRef.current = null;
+    if (activeRecorder && activeRecorder.state !== "inactive") {
       try {
-        recorderRef.current.stop();
+        activeRecorder.stop();
       } catch {
         // Ignore stop errors during cancel
       }
     }
-    recorderRef.current = null;
     stopMediaTracks();
     isExportingRef.current = false;
     setIsExporting(false);
@@ -1915,12 +1925,14 @@ export function TeardownVideoStudio({
     setExportProgress(1);
 
     recorder.ondataavailable = (ev) => {
+      if (recorderRef.current !== recorder) return;
       if (ev.data && ev.data.size > 0) {
         chunks.push(ev.data);
       }
     };
 
     recorder.onerror = () => {
+      if (recorderRef.current !== recorder) return;
       if (cancelExportRef.current) return;
       stopExportLoop();
       stopMediaTracks();
@@ -1932,6 +1944,7 @@ export function TeardownVideoStudio({
     };
 
     recorder.onstop = () => {
+      if (recorderRef.current !== recorder) return;
       stopExportLoop();
       stopMediaTracks();
       recorderRef.current = null;
@@ -2086,12 +2099,12 @@ export function TeardownVideoStudio({
       </div>
 
       {/* Canvas Viewport */}
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#060911] shadow-[0_16px_60px_rgba(0,0,0,0.55)]">
+      <div className="relative mx-auto w-fit max-w-[min(100%,680px)] overflow-hidden rounded-xl border border-white/[0.1] bg-[#060911] shadow-[0_16px_60px_rgba(0,0,0,0.55)]">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
-          className="block h-auto w-full"
+          className="block h-auto max-h-[42vh] w-auto max-w-full"
           style={{ aspectRatio: "16 / 9" }}
         />
         {isExporting && (
@@ -2139,7 +2152,7 @@ export function TeardownVideoStudio({
             </button>
           </div>
 
-          <span className="w-[72px] shrink-0 font-mono text-[11px] tabular-nums text-slate-300">
+          <span className="min-w-[88px] shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-300">
             {formatClock(currentTime)} / {formatClock(DURATION_SEC)}
           </span>
 
@@ -2165,7 +2178,7 @@ export function TeardownVideoStudio({
         </div>
 
         {/* 5 Clickable Scene Markers */}
-        <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
           {SCENES.map((scene, idx) => {
             const active = idx === activeSceneIdx;
             return (

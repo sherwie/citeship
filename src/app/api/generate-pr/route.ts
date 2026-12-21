@@ -115,13 +115,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = data.githubToken || process.env.GITHUB_TOKEN;
+    const serverToken =
+      process.env.ALLOW_SERVER_GITHUB_TOKEN === "true"
+        ? process.env.GITHUB_TOKEN
+        : undefined;
+    const token = data.githubToken || serverToken;
 
     if (!token) {
       return NextResponse.json(
         {
           error:
-            "Missing GitHub Personal Access Token. Paste a fine-grained PAT with Contents (read/write) & Pull Requests (read/write) permissions, or set GITHUB_TOKEN on the server.",
+            "Missing GitHub Personal Access Token. Paste a fine-grained PAT with Contents (read/write) & Pull Requests (read/write) permissions.",
         },
         { status: 400 }
       );
@@ -208,85 +212,99 @@ export async function POST(request: Request) {
       sha: baseCommitSha,
     });
 
-    // 6. Create blobs & a single atomic commit tree
-    const treeEntries = await Promise.all(
-      files.map(async (file) => {
-        const blob = await octokit.git.createBlob({
+    let pr: Awaited<ReturnType<typeof octokit.pulls.create>>;
+    try {
+      // 6. Create blobs & a single atomic commit tree
+      const treeEntries = await Promise.all(
+        files.map(async (file) => {
+          const blob = await octokit.git.createBlob({
+            owner,
+            repo,
+            content: file.content,
+            encoding: "utf-8",
+          });
+          return {
+            path: file.path,
+            mode: "100644" as const,
+            type: "blob" as const,
+            sha: blob.data.sha,
+          };
+        })
+      );
+
+      const newTree = await octokit.git.createTree({
+        owner,
+        repo,
+        base_tree: baseTreeSha,
+        tree: treeEntries,
+      });
+
+      const safePlainBrand = data.brandName.replace(/[\r\n]+/g, " ").trim();
+      const safeBrandMd = sanitizeInlineMarkdown(data.brandName);
+      const safeDomainMd = sanitizeInlineMarkdown(normalizedDomain);
+
+      const newCommit = await octokit.git.createCommit({
+        owner,
+        repo,
+        message: `feat(geo): add CiteMerge AI Search visibility pack for ${safePlainBrand}`,
+        tree: newTree.data.sha,
+        parents: [baseCommitSha],
+      });
+
+      await octokit.git.updateRef({
+        owner,
+        repo,
+        ref: `heads/${branchName}`,
+        sha: newCommit.data.sha,
+      });
+
+      // 7. Open the live Pull Request
+      const prBody = [
+        `## CiteMerge Commercial Answer Architecture Pack (${safeBrandMd})`,
+        "",
+        `This PR ships **Commercial Answer Architecture** for **${safeBrandMd}** (${safeDomainMd}) so ChatGPT, Perplexity, Claude, and Gemini can accurately discover, verify, and cite your product:`,
+        "",
+        "- **Commercial `/vs/` comparison page** with executive Quick Answer verdict, feature & pricing spec matrix, balanced Best For decision cards, and XSS-safe `FAQPage` JSON-LD",
+        "- **Citation roadmap** (`docs/citemerge-citation-roadmap.md`) mapping competitor-won prompt gaps, third-party URLs cited instead, and a 7-day authority plan",
+        "- **`public/llms.txt`** structured product dossier aligned with the live `/vs/` route",
+        "- **`SoftwareSchema.tsx`** (`SoftwareApplication` + `FAQPage` JSON-LD)",
+        "- **`public/robots.txt`** explicit allowlist for AI search crawlers",
+        "",
+        "### Files Included",
+        ...files.map(
+          (f) => `- \`${f.path}\`: ${sanitizeInlineMarkdown(f.description)}`
+        ),
+        "",
+        "### Next Steps",
+        data.framework === "nextjs"
+          ? "- Render `<SoftwareSchema />` inside your `src/app/layout.tsx` `<head>` or `<body>`."
+          : "- Mount `<SoftwareSchema />` once inside `src/App.tsx` and wire the new `/vs/` comparison page in your router.",
+        "- Link the new `/vs/` comparison route from your footer/navigation and `sitemap.xml`.",
+        "- Follow `docs/citemerge-citation-roadmap.md` for the 7-day external authority actions and `n=20` post-merge verification checklist.",
+        "",
+        "_Generated automatically by [CiteMerge](https://citemerge.com)._",
+      ].join("\n");
+
+      pr = await octokit.pulls.create({
+        owner,
+        repo,
+        title: `feat(geo): Add Commercial Answer Architecture Pack (${safePlainBrand})`,
+        head: branchName,
+        base: baseBranch,
+        body: prBody,
+      });
+    } catch (branchErr) {
+      try {
+        await octokit.git.deleteRef({
           owner,
           repo,
-          content: file.content,
-          encoding: "utf-8",
+          ref: `heads/${branchName}`,
         });
-        return {
-          path: file.path,
-          mode: "100644" as const,
-          type: "blob" as const,
-          sha: blob.data.sha,
-        };
-      })
-    );
-
-    const newTree = await octokit.git.createTree({
-      owner,
-      repo,
-      base_tree: baseTreeSha,
-      tree: treeEntries,
-    });
-
-    const safePlainBrand = data.brandName.replace(/[\r\n]+/g, " ").trim();
-    const safeBrandMd = sanitizeInlineMarkdown(data.brandName);
-    const safeDomainMd = sanitizeInlineMarkdown(normalizedDomain);
-
-    const newCommit = await octokit.git.createCommit({
-      owner,
-      repo,
-      message: `feat(geo): add CiteMerge AI Search visibility pack for ${safePlainBrand}`,
-      tree: newTree.data.sha,
-      parents: [baseCommitSha],
-    });
-
-    await octokit.git.updateRef({
-      owner,
-      repo,
-      ref: `heads/${branchName}`,
-      sha: newCommit.data.sha,
-    });
-
-    // 7. Open the live Pull Request
-    const prBody = [
-      `## CiteMerge Commercial Answer Architecture Pack (${safeBrandMd})`,
-      "",
-      `This PR ships **Commercial Answer Architecture** for **${safeBrandMd}** (${safeDomainMd}) so ChatGPT, Perplexity, Claude, and Gemini can accurately discover, verify, and cite your product:`,
-      "",
-      "- **Commercial `/vs/` comparison page** with executive Quick Answer verdict, feature & pricing spec matrix, balanced Best For decision cards, and XSS-safe `FAQPage` JSON-LD",
-      "- **Citation roadmap** (`docs/citemerge-citation-roadmap.md`) mapping competitor-won prompt gaps, third-party URLs cited instead, and a 7-day authority plan",
-      "- **`public/llms.txt`** structured product dossier aligned with the live `/vs/` route",
-      "- **`SoftwareSchema.tsx`** (`SoftwareApplication` + `FAQPage` JSON-LD)",
-      "- **`public/robots.txt`** explicit allowlist for AI search crawlers",
-      "",
-      "### Files Included",
-      ...files.map(
-        (f) => `- \`${f.path}\`: ${sanitizeInlineMarkdown(f.description)}`
-      ),
-      "",
-      "### Next Steps",
-      data.framework === "nextjs"
-        ? "- Render `<SoftwareSchema />` inside your `src/app/layout.tsx` `<head>` or `<body>`."
-        : "- Mount `<SoftwareSchema />` once inside `src/App.tsx` and wire the new `/vs/` comparison page in your router.",
-      "- Link the new `/vs/` comparison route from your footer/navigation and `sitemap.xml`.",
-      "- Follow `docs/citemerge-citation-roadmap.md` for the 7-day external authority actions and `n=20` post-merge verification checklist.",
-      "",
-      "_Generated automatically by [CiteMerge](https://citemerge.com)._",
-    ].join("\n");
-
-    const pr = await octokit.pulls.create({
-      owner,
-      repo,
-      title: `feat(geo): Add Commercial Answer Architecture Pack (${safePlainBrand})`,
-      head: branchName,
-      base: baseBranch,
-      body: prBody,
-    });
+      } catch {
+        // Best-effort orphan branch cleanup so original error is preserved
+      }
+      throw branchErr;
+    }
 
     // 8. Optional Supabase logging
     let supabaseLogged = false;

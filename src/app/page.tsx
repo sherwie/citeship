@@ -14,6 +14,9 @@ import {
   XCircle,
   Check,
   Bot,
+  X,
+  Mail,
+  CalendarCheck,
 } from "lucide-react";
 import { type ScanResult } from "@/types/scan";
 import { Navbar } from "@/components/Navbar";
@@ -73,10 +76,67 @@ export default function HomePage() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [prFileHint, setPrFileHint] = useState<string | null>(null);
+  const [prFileRequest, setPrFileRequest] = useState<{
+    hint: string;
+    nonce: number;
+  } | null>(null);
+  const [checkoutBanner, setCheckoutBanner] = useState<{
+    status: "success" | "cancelled";
+    plan: "sprint_a" | "sprint_b" | null;
+  } | null>(null);
 
   const scannerInputRef = useRef<HTMLInputElement | null>(null);
   const autoScanStartedRef = useRef(false);
+  const prNonceRef = useRef(0);
+  const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const invoiceEmail =
+    process.env.NEXT_PUBLIC_INVOICE_EMAIL || "hello@citemerge.com";
+  const bookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL;
+
+  const handleCloseShare = useCallback(() => {
+    setShareOpen(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (stepTimerRef.current) {
+        clearInterval(stepTimerRef.current);
+        stepTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get("checkout");
+    if (checkout === "success") {
+      const planParam = params.get("plan");
+      const plan =
+        planParam === "sprint_a" || planParam === "sprint_b"
+          ? planParam
+          : null;
+      setCheckoutBanner({ status: "success", plan });
+    } else if (checkout === "cancelled") {
+      setCheckoutBanner({ status: "cancelled", plan: null });
+    }
+  }, []);
+
+  const dismissCheckoutBanner = () => {
+    setCheckoutBanner(null);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("checkout");
+      params.delete("plan");
+      const query = params.toString();
+      const hash = window.location.hash || "";
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${hash}`
+      );
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -110,11 +170,17 @@ export default function HomePage() {
     setScanning(true);
     setScanStepIdx(0);
 
+    if (stepTimerRef.current) {
+      clearInterval(stepTimerRef.current);
+      stepTimerRef.current = null;
+    }
+
     const stepTimer = setInterval(() => {
       setScanStepIdx((prev) =>
         prev < SCAN_STEPS.length - 1 ? prev + 1 : prev
       );
     }, 1400);
+    stepTimerRef.current = stepTimer;
 
     try {
       const res = await fetch("/api/scan", {
@@ -123,10 +189,23 @@ export default function HomePage() {
         body: JSON.stringify({ url: trimmed, forceRefresh }),
       });
 
-      const data = await res.json();
+      const data = (await res.json().catch(() => null)) as
+        | (ScanResult & { error?: string })
+        | { error?: string }
+        | null;
       if (!res.ok) {
         setScanError(
-          data.error || "Scan failed. Please check the domain and try again."
+          data?.error ||
+            (res.status >= 500
+              ? `Server error (${res.status}) while running the audit. Please try again in a moment.`
+              : "Scan failed. Please check the domain and try again.")
+        );
+        return;
+      }
+
+      if (!data || !("domain" in data)) {
+        setScanError(
+          "Received an unexpected response from the scanner. Please try again."
         );
         return;
       }
@@ -134,16 +213,23 @@ export default function HomePage() {
       const result = data as ScanResult;
       setScanResult(result);
       if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        params.set("domain", result.domain);
+        const query = params.toString();
+        const hash = window.location.hash || "";
         window.history.replaceState(
           null,
           "",
-          `/?domain=${encodeURIComponent(result.domain)}`
+          `${window.location.pathname}${query ? `?${query}` : ""}${hash}`
         );
       }
     } catch {
       setScanError("Network error while running the audit. Please try again.");
     } finally {
-      clearInterval(stepTimer);
+      if (stepTimerRef.current === stepTimer) {
+        clearInterval(stepTimer);
+        stepTimerRef.current = null;
+      }
       setScanning(false);
     }
   }, []);
@@ -172,14 +258,30 @@ export default function HomePage() {
 
   const jumpToPrStudio = (fileHint?: string) => {
     if (fileHint) {
-      setPrFileHint(fileHint);
+      prNonceRef.current += 1;
+      setPrFileRequest({ hint: fileHint, nonce: prNonceRef.current });
     }
     const el = document.getElementById("pr-studio");
     if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
+  const checkoutPlanLabel =
+    checkoutBanner?.plan === "sprint_a"
+      ? "Sprint A ($750 50% deposit)"
+      : checkoutBanner?.plan === "sprint_b"
+      ? "Sprint B ($1,250 50% deposit)"
+      : "50% sprint deposit";
+
+  const checkoutContactMailto = `mailto:${invoiceEmail}?subject=${encodeURIComponent(
+    checkoutBanner?.plan === "sprint_b"
+      ? "CiteMerge Sprint B Kickoff & Invoice"
+      : checkoutBanner?.plan === "sprint_a"
+      ? "CiteMerge Sprint A Kickoff & Invoice"
+      : "CiteMerge Sprint Kickoff & Invoice"
+  )}`;
+
   return (
-    <div id="top" className="relative min-h-screen overflow-x-hidden bg-[#060911]">
+    <div id="top" className="relative min-h-screen overflow-x-clip bg-[#060911]">
       {/* Architectural grid + radial emerald spotlight */}
       <div className="pointer-events-none fixed inset-0 bg-grid-obsidian" />
       <div className="emerald-spotlight pointer-events-none fixed inset-x-0 top-0 h-[560px]" />
@@ -187,6 +289,89 @@ export default function HomePage() {
       <Navbar />
 
       <main className="relative z-10 mx-auto max-w-6xl space-y-20 px-4 pb-24 pt-12 sm:px-6 sm:pt-16">
+        {/* Checkout Status Banner */}
+        {checkoutBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`relative rounded-2xl border p-4 sm:p-5 ${
+              checkoutBanner.status === "success"
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-100"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-100"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                {checkoutBanner.status === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                )}
+                <div className="space-y-1.5 text-xs leading-relaxed sm:text-sm">
+                  {checkoutBanner.status === "success" ? (
+                    <>
+                      <p className="font-semibold text-white">
+                        Deposit received: {checkoutPlanLabel} confirmed.
+                      </p>
+                      <p className="text-emerald-100/90">
+                        Your sprint slot is reserved. We will reach out within 24 hours with your kickoff checklist, repository access steps, and receipt. The remaining 50% is invoiced only after final delivery.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                        <a
+                          href={checkoutContactMailto}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[#0C1220]/80 px-3 py-1.5 font-medium text-emerald-200 transition hover:bg-[#111A2E]"
+                        >
+                          <Mail className="h-3.5 w-3.5 text-emerald-400" />
+                          {invoiceEmail}
+                        </a>
+                        {bookingUrl && (
+                          <a
+                            href={bookingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 transition hover:bg-emerald-400"
+                          >
+                            <CalendarCheck className="h-3.5 w-3.5" />
+                            Book Kickoff Call
+                          </a>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-semibold text-white">
+                        Checkout cancelled. No charge was made.
+                      </p>
+                      <p className="text-amber-100/90">
+                        Whenever you are ready, you can retry checkout below or email{" "}
+                        <a
+                          href={checkoutContactMailto}
+                          className="font-medium underline hover:text-white"
+                        >
+                          {invoiceEmail}
+                        </a>{" "}
+                        for a Wise or Revolut invoice.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={dismissCheckoutBanner}
+                aria-label="Dismiss checkout notice"
+                className={`shrink-0 rounded-lg p-1.5 transition ${
+                  checkoutBanner.status === "success"
+                    ? "text-emerald-200 hover:bg-emerald-500/20 hover:text-white"
+                    : "text-amber-200 hover:bg-amber-500/20 hover:text-white"
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {/* Hero & Scanner */}
         <section id="scanner" className="scroll-mt-24">
           <div className="mx-auto max-w-3xl text-center">
@@ -301,7 +486,7 @@ export default function HomePage() {
                             ? "text-emerald-400"
                             : active
                             ? "text-white"
-                            : "text-slate-600"
+                            : "text-slate-400"
                         }`}
                       >
                         {done ? (
@@ -309,7 +494,7 @@ export default function HomePage() {
                         ) : active ? (
                           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-400" />
                         ) : (
-                          <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700" />
+                          <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-500" />
                         )}
                         <span>{step}</span>
                       </div>
@@ -325,7 +510,7 @@ export default function HomePage() {
             <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Left: AI Answer Preview */}
               <div className="surface-card overflow-hidden rounded-2xl p-5 sm:p-6 lg:col-span-7">
-                <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
                     <Bot className="h-4 w-4 text-emerald-400" />
                     AI Answer Preview
@@ -565,7 +750,7 @@ export default function HomePage() {
         {/* 1-Click GitHub PR Studio */}
         <PrStudio
           scan={scanResult}
-          selectedFileHint={prFileHint}
+          selectedFileRequest={prFileRequest}
           onRunSampleScan={handlePresetClick}
           scanningSample={scanning}
         />
@@ -606,7 +791,7 @@ export default function HomePage() {
         <ViralScorecardModal
           scan={scanResult}
           open={shareOpen}
-          onClose={() => setShareOpen(false)}
+          onClose={handleCloseShare}
         />
       )}
     </div>

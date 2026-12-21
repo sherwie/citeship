@@ -57,10 +57,11 @@ export async function POST(request: Request) {
           quantity: 1,
         };
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      request.headers.get("origin") ||
-      "http://localhost:3000";
+    const appUrl = (
+      process.env.NEXT_PUBLIC_APP_URL || "https://citemerge.vercel.app"
+    )
+      .trim()
+      .replace(/\/+$/, "");
 
     const metadata: Record<string, string> = {
       plan: planConfig.id,

@@ -166,9 +166,13 @@ export function ScoreGauge({
         : "Top Priority Fixes: All technical GEO signals are active.",
     ];
 
-    await navigator.clipboard.writeText(lines.join("\n"));
-    setBriefCopied(true);
-    setTimeout(() => setBriefCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setBriefCopied(true);
+      setTimeout(() => setBriefCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable or permission denied
+    }
   };
 
   return (
@@ -284,7 +288,7 @@ export function ScoreGauge({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 lg:w-60 lg:shrink-0 lg:flex-col lg:items-stretch">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch">
           <button
             type="button"
             onClick={onJumpToPr}
@@ -346,7 +350,9 @@ export function ScoreGauge({
                 <div
                   key={item.name}
                   style={{ width: `${widthPct}%` }}
-                  title={`${item.name}: ${item.percentage}% (${item.wins} prompt wins)`}
+                  title={`${item.name}: ${item.percentage}% (${item.wins} ${
+                    item.wins === 1 ? "prompt win" : "prompt wins"
+                  })`}
                   className={`${item.barClass} h-full border-r border-[#060911]/80 last:border-r-0 transition-all duration-500`}
                 />
               );

@@ -60,13 +60,24 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan, domain: scannedDomain || undefined }),
       });
-      const data = await res.json();
+      const data = (await res.json().catch(() => null)) as
+        | { url?: string; error?: string }
+        | null;
       if (!res.ok) {
-        setCheckoutError(data.error || "Could not start checkout session.");
+        setCheckoutError(
+          data?.error ||
+            (res.status >= 500
+              ? `Checkout service error (${res.status}). Please try again or request a Wise / Revolut invoice.`
+              : "Could not start checkout session.")
+        );
         return;
       }
-      if (data.url) {
+      if (data?.url) {
         window.location.href = data.url;
+      } else {
+        setCheckoutError(
+          "Checkout session did not return a payment URL. Please try again."
+        );
       }
     } catch {
       setCheckoutError("Network error while connecting to checkout.");
@@ -76,7 +87,7 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
   };
 
   return (
-    <section id="pricing" className="scroll-mt-20">
+    <section id="pricing" className="scroll-mt-24">
       <div className="text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#0C1220] px-3 py-1 text-xs font-medium text-slate-300">
           <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
@@ -258,7 +269,7 @@ export function PricingSection({ scannedDomain }: PricingSectionProps) {
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-300">
-              Optional Continuous Citation Ship ($1,500/mo after Sprint A): 2 new /vs/ or docs PRs, 1 comparison walkthrough video with transcript, and monthly multi-run verification to compound category share.
+              Continuous Citation Ship ($1,500/mo after Sprint A): 2 new /vs/ or docs PRs, 1 comparison walkthrough video with transcript, and monthly multi-run verification to compound category share.
             </p>
           </div>
         </div>

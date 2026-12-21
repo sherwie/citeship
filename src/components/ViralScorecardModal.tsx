@@ -48,6 +48,39 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function fitCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const suffix = "...";
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = text.slice(0, mid) + suffix;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return text.slice(0, Math.max(0, low)).trimEnd() + suffix;
+}
+
+async function copyTextSafely(text: string): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+    return false;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const SHARE_BAR_PALETTE = ["#F59E0B", "#F43F5E", "#94A3B8", "#64748B"];
 
 export function ViralScorecardModal({
@@ -69,6 +102,26 @@ export function ViralScorecardModal({
       setOrigin(window.location.origin);
     }
   }, []);
+
+  useEffect(() => {
+    setProspectFirstName("");
+  }, [scan.id]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
 
   const displayHost = origin.replace(/^https?:\/\//, "").replace(/\/$/, "") || "citemerge.com";
   const teardownUrl = `${origin.replace(/\/$/, "")}/?domain=${encodeURIComponent(scan.domain)}`;
@@ -120,10 +173,7 @@ export function ViralScorecardModal({
       .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "")
       .replace(/https?:\/\/\S+/gi, "")
       .replace(/\bwww\.\S+/gi, "")
-      .replace(
-        /\b([a-zA-Z0-9-]+)\.(com|io|co|ai|app|dev|org|net|so|gg|xyz|us|uk|de|fr)\b/gi,
-        "$1"
-      )
+      .replace(/\b(?:[a-zA-Z0-9-]+\.)*([a-zA-Z0-9-]+)\.[a-z]{2,10}\b/gi, "$1")
       .replace(/\s{2,}/g, " ")
       .trim();
 
@@ -139,16 +189,25 @@ export function ViralScorecardModal({
     : `ChatGPT + Perplexity skipped ${touch1Brand}`;
   const touch2SubjectLine = `Re: ${subjectLine}`;
 
+  const gapWord = gapCount === 1 ? "gap" : "gaps";
+  const upgradeWord = gapCount === 1 ? "upgrade" : "upgrades";
+  const redditThreadLabel = `${scan.socialFootprint.redditMentions} ${
+    scan.socialFootprint.redditMentions === 1 ? "Reddit thread" : "Reddit threads"
+  }`;
+  const youtubeVideoLabel = `${scan.socialFootprint.youtubeMentions} ${
+    scan.socialFootprint.youtubeMentions === 1 ? "YouTube video" : "YouTube videos"
+  }`;
+
   const touch1EmailText = isFullyCited
     ? [
         `Hey ${touch1ProspectName},`,
-        `I audited AI search visibility today. Your team is already showing up for "${touch1Prompt}", and I spotted ${gapCount} technical/comparison upgrades to lock in category share against ${touch1CompA}.`,
+        `I audited AI search visibility today. Your team is already showing up for "${touch1Prompt}", and I spotted ${gapCount} technical/comparison ${upgradeWord} to lock in category share against ${touch1CompA}.`,
         `I drafted a ready-to-merge GitHub PR (competitor comparison page + schema) plus a 24-second video breakdown. Mind if I send it over?`,
       ].join("\n\n")
     : [
         `Hey ${touch1ProspectName},`,
         `I audited AI search visibility for "${touch1Prompt}" today. ChatGPT and Perplexity recommended ${touch1CompA} and ${touch1CompB}, and skipped ${touch1Brand}.`,
-        `I ran a quick technical GEO scan, found ${gapCount} concrete gaps, and drafted a ready-to-merge GitHub PR (competitor comparison page + schema) plus a 24-second video breakdown. Mind if I send it over?`,
+        `I ran a quick technical GEO scan, found ${gapCount} concrete ${gapWord}, and drafted a ready-to-merge GitHub PR (competitor comparison page + schema) plus a 24-second video breakdown. Mind if I send it over?`,
       ].join("\n\n");
 
   const touch2EmailText = [
@@ -158,19 +217,26 @@ export function ViralScorecardModal({
     `If you want us to fix your top 10 buyer prompts and ship the full PR pack in 7 days, just reply "sprint" and I will send the scope.`,
   ].join("\n\n");
 
-  const linkedInDmText = [
-    `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. They recommended ${compA} and ${compB}, and skipped ${scan.brandName}.`,
-    `I ran a quick technical GEO scan and found ${gapCount} concrete gaps (/vs/${compASlug} comparison page, schema, and citation gaps).`,
-    `Here is the 24-second teardown video (attached) plus the live interactive breakdown and sample GitHub PR diff: ${teardownUrl}`,
-    `An engineer can merge the sample patch in 10 minutes for free. Want the full top-10 prompt PR pack shipped in 7 days? Reply "sprint" and I will send the scope.`,
-  ].join("\n\n");
+  const linkedInDmText = isFullyCited
+    ? [
+        `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. ${scan.brandName} is already cited, and I spotted ${gapCount} technical/comparison ${upgradeWord} to defend and grow share against ${compA}.`,
+        `I drafted a ready-to-merge /vs/${compASlug} comparison page, schema update, and citation roadmap.`,
+        `Here is the 24-second teardown video (attached) plus the live interactive breakdown and sample GitHub PR diff: ${teardownUrl}`,
+        `An engineer can merge the sample patch in 10 minutes for free. Want the full top-10 prompt PR pack shipped in 7 days? Reply "sprint" and I will send the scope.`,
+      ].join("\n\n")
+    : [
+        `Hey ${prospectName}, I asked ChatGPT and Perplexity "${stolenPrompt}" today. They recommended ${compA} and ${compB}, and skipped ${scan.brandName}.`,
+        `I ran a quick technical GEO scan and found ${gapCount} concrete ${gapWord} (/vs/${compASlug} comparison page, schema, and citation gaps).`,
+        `Here is the 24-second teardown video (attached) plus the live interactive breakdown and sample GitHub PR diff: ${teardownUrl}`,
+        `An engineer can merge the sample patch in 10 minutes for free. Want the full top-10 prompt PR pack shipped in 7 days? Reply "sprint" and I will send the scope.`,
+      ].join("\n\n");
 
   const xPostText = `Just ran an AI Search visibility teardown on ${scan.domain} with CiteMerge:
 
 - AI Visibility Score: ${scan.visibilityScore}/100 (${scan.statusBadge})
 ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr}/100 (+${prLift} pts)\n` : ""}- Cited in ${citedCount}/${totalPrompts} buyer-intent prompts
 - Community mentions: ${scan.socialFootprint.redditMentions} Reddit | ${scan.socialFootprint.youtubeMentions} YouTube
-- Technical GEO readiness: ${scan.technicalReadiness.passedCount}/4
+- Technical GEO readiness: ${scan.technicalReadiness.passedCount}/${scan.technicalReadiness.totalChecks}
 
 ${
   citedCount < totalPrompts
@@ -184,15 +250,17 @@ Run a free teardown: ${teardownUrl}`;
 
 - AI Visibility Score: ${scan.visibilityScore}/100 (${scan.statusBadge})
 ${prLift > 0 ? `- Projected Score After 1-Click PR: ${scan.projectedScoreAfterPr}/100 (+${prLift} pts)\n` : ""}- Buyer-Intent Prompts Cited: ${citedCount} out of ${totalPrompts}
-- Top rivals winning uncited prompts: ${compA}, ${compB}
-- Technical checks passed: ${scan.technicalReadiness.passedCount}/4 (llms.txt: ${
+${
+  isFullyCited
+    ? `- Key category competitors benchmarked: ${compA}, ${compB}`
+    : `- Top rivals winning uncited prompts: ${compA}, ${compB}`
+}
+- Technical checks passed: ${scan.technicalReadiness.passedCount}/${scan.technicalReadiness.totalChecks} (llms.txt: ${
     scan.technicalReadiness.hasLlmsTxt ? "Yes" : "Missing"
   }, SoftwareApplication JSON-LD: ${
     scan.technicalReadiness.hasSoftwareSchema ? "Yes" : "Missing"
   }, SSR HTML: ${scan.technicalReadiness.ssrHtmlPassed ? "Pass" : "Fail"})
-- Social citations found: ${scan.socialFootprint.redditMentions} Reddit threads, ${
-    scan.socialFootprint.youtubeMentions
-  } YouTube videos
+- Social citations found: ${redditThreadLabel}, ${youtubeVideoLabel}
 
 Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teardownUrl}`;
 
@@ -284,12 +352,17 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     ctx.textAlign = "right";
     ctx.fillStyle = "#34D399";
     ctx.font = "600 16px monospace";
-    ctx.fillText(displayHost, W - 64, 75);
+    ctx.fillText(fitCanvasText(ctx, displayHost, 540), W - 64, 75);
     ctx.textAlign = "left";
 
     // 6. Domain Pill + Brand/Niche
-    const domainText = scan.domain.slice(0, 32);
-    const pillWidth = Math.max(240, Math.min(460, domainText.length * 15 + 48));
+    const pillMaxW = 716;
+    ctx.font = "700 22px monospace";
+    const domainText = fitCanvasText(ctx, scan.domain, pillMaxW - 40);
+    const pillWidth = Math.max(
+      240,
+      Math.min(pillMaxW, ctx.measureText(domainText).width + 40)
+    );
     drawRoundedRect(ctx, 64, 104, pillWidth, 44, 12);
     ctx.fillStyle = "rgba(17, 26, 46, 0.9)";
     ctx.fill();
@@ -304,7 +377,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     ctx.fillStyle = "#CBD5E1";
     ctx.font = "500 19px Inter, system-ui, sans-serif";
     ctx.fillText(
-      `${scan.brandName}  |  ${scan.niche.slice(0, 44)}`,
+      fitCanvasText(ctx, `${scan.brandName}  |  ${scan.niche}`, 716),
       64,
       180
     );
@@ -358,21 +431,26 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     });
     ctx.restore();
 
-    // Share of voice legend
-    let legendX = 84;
+    // Share of voice legend (bounded inside barW)
+    const legendSlotW =
+      shareEntries.length > 0 ? barW / shareEntries.length : barW;
     shareEntries.forEach((entry, i) => {
-      const label = `${entry.name.slice(0, 14)} ${entry.percentage}%`;
-      ctx.fillStyle = entryColors[i];
-      ctx.beginPath();
-      ctx.arc(legendX + 5, 286, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = entry.isBrand ? "#34D399" : "#CBD5E1";
+      const itemX = barX + i * legendSlotW;
       ctx.font = entry.isBrand
         ? "700 13px Inter, system-ui, sans-serif"
         : "500 13px Inter, system-ui, sans-serif";
-      ctx.fillText(label, legendX + 16, 290);
-      legendX += Math.max(120, label.length * 8.2 + 34);
+      const label = fitCanvasText(
+        ctx,
+        `${entry.name} ${entry.percentage}%`,
+        Math.max(40, legendSlotW - 26)
+      );
+      ctx.fillStyle = entryColors[i];
+      ctx.beginPath();
+      ctx.arc(itemX + 5, 286, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = entry.isBrand ? "#34D399" : "#CBD5E1";
+      ctx.fillText(label, itemX + 16, 290);
     });
 
     // 8. Three KPI Cards (Left)
@@ -380,16 +458,16 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
       {
         label: "BUYER PROMPTS CITED",
         value: `${citedCount} / ${totalPrompts}`,
-        sub: `Top rival: ${compA.slice(0, 16)}`,
+        sub: `Top rival: ${compA}`,
       },
       {
         label: "SOCIAL FOOTPRINT",
         value: `${scan.socialFootprint.redditMentions} Reddit`,
-        sub: `${scan.socialFootprint.youtubeMentions} YouTube videos`,
+        sub: youtubeVideoLabel,
       },
       {
         label: "TECHNICAL GEO",
-        value: `${scan.technicalReadiness.passedCount} / 4 Passed`,
+        value: `${scan.technicalReadiness.passedCount} / ${scan.technicalReadiness.totalChecks} Passed`,
         sub: scan.technicalReadiness.hasLlmsTxt
           ? "llms.txt active"
           : "llms.txt missing",
@@ -399,6 +477,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     cards.forEach((card, idx) => {
       const cardX = 64 + idx * 244;
       const cardY = 328;
+      const kpiTextMaxW = 192;
       drawRoundedRect(ctx, cardX, cardY, 228, 130, 14);
       ctx.fillStyle = "rgba(17, 26, 46, 0.85)";
       ctx.fill();
@@ -408,15 +487,15 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
 
       ctx.fillStyle = "#94A3B8";
       ctx.font = "700 12px Inter, system-ui, sans-serif";
-      ctx.fillText(card.label, cardX + 18, cardY + 30);
+      ctx.fillText(fitCanvasText(ctx, card.label, kpiTextMaxW), cardX + 18, cardY + 30);
 
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "700 28px Inter, system-ui, sans-serif";
-      ctx.fillText(card.value, cardX + 18, cardY + 76);
+      ctx.fillText(fitCanvasText(ctx, card.value, kpiTextMaxW), cardX + 18, cardY + 76);
 
       ctx.fillStyle = "#34D399";
       ctx.font = "500 14px Inter, system-ui, sans-serif";
-      ctx.fillText(card.sub, cardX + 18, cardY + 108);
+      ctx.fillText(fitCanvasText(ctx, card.sub, kpiTextMaxW), cardX + 18, cardY + 108);
     });
 
     // 9. Right Gauge + Status + Projected Post-PR Pill
@@ -466,7 +545,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     ctx.stroke();
     ctx.fillStyle = accentColor;
     ctx.font = "700 15px Inter, system-ui, sans-serif";
-    ctx.fillText(scan.statusBadge.toUpperCase(), cx, 356);
+    ctx.fillText(fitCanvasText(ctx, scan.statusBadge.toUpperCase(), 202), cx, 356);
 
     // Projected post-PR score pill
     drawRoundedRect(ctx, cx - 140, 384, 280, 42, 12);
@@ -482,7 +561,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
       prLift > 0
         ? `AFTER PR: ${scan.projectedScoreAfterPr}/100 (+${prLift} PTS)`
         : `PR-READY SCORE: ${scan.projectedScoreAfterPr}/100`;
-    ctx.fillText(projectedLabel, cx, 410);
+    ctx.fillText(fitCanvasText(ctx, projectedLabel, 256), cx, 410);
     ctx.textAlign = "left";
 
     // 10. Technical Check Strip at Bottom
@@ -527,9 +606,9 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     ctx.textAlign = "right";
     ctx.fillStyle = "#94A3B8";
     ctx.font = "600 15px Inter, system-ui, sans-serif";
-    ctx.fillText(displayHost, W - 64, 572);
+    ctx.fillText(fitCanvasText(ctx, displayHost, 520), W - 64, 572);
     ctx.textAlign = "left";
-  }, [open, mediaMode, scan, citedCount, totalPrompts, prLift, compA, displayHost]);
+  }, [open, mediaMode, scan, citedCount, totalPrompts, prLift, compA, displayHost, youtubeVideoLabel]);
 
   if (!open) return null;
 
@@ -540,17 +619,21 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
     const link = document.createElement("a");
     link.download = `citemerge-scorecard-${scan.domain}.png`;
     link.href = dataUrl;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
   };
 
   const handleCopyProspectLink = async () => {
-    await navigator.clipboard.writeText(teardownUrl);
+    const ok = await copyTextSafely(teardownUrl);
+    if (!ok) return;
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
   const handleCopySubject = async (text: string) => {
-    await navigator.clipboard.writeText(text);
+    const ok = await copyTextSafely(text);
+    if (!ok) return;
     setCopiedSubject(true);
     setTimeout(() => setCopiedSubject(false), 2000);
   };
@@ -564,7 +647,8 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
   };
 
   const handleCopyPost = async () => {
-    await navigator.clipboard.writeText(getActiveText());
+    const ok = await copyTextSafely(getActiveText());
+    if (!ok) return;
     setCopiedPost(true);
     setTimeout(() => setCopiedPost(false), 2000);
   };
@@ -579,13 +663,24 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
       : "Copy Post Text";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-      <div className="surface-card max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="viral-scorecard-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+    >
+      <div className="surface-card max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl shadow-2xl">
+        {/* Sticky Header */}
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.08] bg-[#0C1220]/95 px-6 py-4 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Share2 className="h-5 w-5 text-emerald-400" />
-            <h3 className="text-lg font-semibold text-white">
+            <h3
+              id="viral-scorecard-modal-title"
+              className="text-lg font-semibold text-white"
+            >
               Outbound Teardown Kit &amp; Scorecard
             </h3>
           </div>
@@ -599,7 +694,8 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
           </button>
         </div>
 
-        {/* Top Bar: Direct Prospect Teardown URL + Prospect First Name */}
+        <div className="px-6 pb-6">
+          {/* Top Bar: Direct Prospect Teardown URL + Prospect First Name */}
         <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-emerald-500/25 bg-[#060911]/85 p-3.5 md:grid-cols-12">
           <div className="min-w-0 md:col-span-8">
             <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
@@ -681,49 +777,54 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
           </button>
         </div>
 
-        {/* Media Stage: HD Video Studio (Default) or Static 1200x630 PNG */}
+        {/* Media Stage: Keep Video Studio mounted to preserve active renders & Blob URLs */}
         <div className="mt-4">
-          {mediaMode === "video" ? (
+          <div className={mediaMode === "video" ? "block" : "hidden"}>
             <TeardownVideoStudio
               scan={scan}
               prospectName={prospectName}
               teardownUrl={teardownUrl}
             />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 md:grid-cols-12 md:items-center">
-              <div className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#060911] md:col-span-8">
-                <canvas
-                  ref={canvasRef}
-                  className="block h-auto w-full"
-                  style={{ aspectRatio: "1200 / 630" }}
-                />
-              </div>
-              <div className="flex flex-col justify-between gap-4 md:col-span-4">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-white">
-                      1200x630 Scorecard Preview
-                    </p>
-                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                      PNG
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your Touch 2 follow-up, LinkedIn DM, X post, or video thumbnail.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPng}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
-                >
-                  <Download className="h-4 w-4" />
-                  Download 1200x630 PNG
-                </button>
-              </div>
+          </div>
+          <div
+            className={
+              mediaMode === "scorecard"
+                ? "grid grid-cols-1 gap-4 rounded-xl border border-white/[0.08] bg-[#060911]/85 p-4 md:grid-cols-12 md:items-center"
+                : "hidden"
+            }
+          >
+            <div className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#060911] md:col-span-8">
+              <canvas
+                ref={canvasRef}
+                className="block h-auto w-full"
+                style={{ aspectRatio: "1200 / 630" }}
+              />
             </div>
-          )}
+            <div className="flex flex-col justify-between gap-4 md:col-span-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-white">
+                    1200x630 Scorecard Preview
+                  </p>
+                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                    PNG
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                  Rendered locally at 1200x630 OpenGraph dimensions. Drop it straight into your Touch 2 follow-up, LinkedIn DM, X post, or video thumbnail.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
+                <Download className="h-4 w-4" />
+                Download 1200x630 PNG
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Copyable Outbound Script Panel */}
@@ -927,6 +1028,7 @@ Sharing the live teardown and sample GitHub PR diff from CiteMerge here: ${teard
               {postTab === "x" ? xPostText : redditPostText}
             </pre>
           )}
+        </div>
         </div>
       </div>
     </div>

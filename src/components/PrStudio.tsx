@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   GitPullRequest,
   Copy,
@@ -31,7 +31,7 @@ import {
 
 interface PrStudioProps {
   scan: ScanResult | null;
-  selectedFileHint?: string | null;
+  selectedFileRequest?: { hint: string; nonce: number } | null;
   onRunSampleScan?: (domain: string) => void;
   scanningSample?: boolean;
 }
@@ -83,7 +83,7 @@ function getDiffLineClass(line: string): string {
 
 export function PrStudio({
   scan,
-  selectedFileHint,
+  selectedFileRequest,
   onRunSampleScan,
   scanningSample = false,
 }: PrStudioProps) {
@@ -186,25 +186,53 @@ export function PrStudio({
     framework,
   ]);
 
+  const generatedFilesRef = useRef(generatedFiles);
+  const lastHandledNonceRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (!selectedFileHint) return;
-    if (selectedFileHint === "diff") {
+    generatedFilesRef.current = generatedFiles;
+  }, [generatedFiles]);
+
+  useEffect(() => {
+    if (!selectedFileRequest) return;
+    if (lastHandledNonceRef.current === selectedFileRequest.nonce) return;
+    lastHandledNonceRef.current = selectedFileRequest.nonce;
+
+    const hint = selectedFileRequest.hint;
+    const files = generatedFilesRef.current;
+
+    if (hint === "diff") {
       setPreviewMode("diff");
       return;
     }
-    if (selectedFileHint === "compare") {
-      setActiveFileIndex(3);
-      setPreviewMode("file");
+    if (hint === "compare") {
+      const compareIdx = files.findIndex(
+        (file) =>
+          file.path.includes("/vs/") ||
+          /\/Vs[A-Za-z0-9_]*\.tsx$/i.test(file.path)
+      );
+      if (compareIdx !== -1) {
+        setActiveFileIndex(compareIdx);
+        setPreviewMode("file");
+      }
       return;
     }
-    const matchedIdx = generatedFiles.findIndex(
-      (file) => file.path === selectedFileHint
-    );
+    if (hint === "roadmap") {
+      const roadmapIdx = files.findIndex((file) =>
+        file.path.toLowerCase().includes("roadmap")
+      );
+      if (roadmapIdx !== -1) {
+        setActiveFileIndex(roadmapIdx);
+        setPreviewMode("file");
+      }
+      return;
+    }
+    const matchedIdx = files.findIndex((file) => file.path === hint);
     if (matchedIdx !== -1) {
       setActiveFileIndex(matchedIdx);
       setPreviewMode("file");
     }
-  }, [selectedFileHint, generatedFiles]);
+  }, [selectedFileRequest]);
 
   const safeIndex = Math.min(activeFileIndex, Math.max(generatedFiles.length - 1, 0));
   const activeFile = generatedFiles[safeIndex] || generatedFiles[0];
@@ -232,21 +260,33 @@ export function PrStudio({
   const handleCopyFile = async (idx: number) => {
     const file = generatedFiles[idx];
     if (!file) return;
-    await navigator.clipboard.writeText(file.content);
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx(null), 1800);
+    try {
+      await navigator.clipboard.writeText(file.content);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1800);
+    } catch {
+      // Clipboard API unavailable or permission denied
+    }
   };
 
   const handleCopyDiff = async () => {
-    await navigator.clipboard.writeText(samplePrDiff);
-    setCopiedDiff(true);
-    setTimeout(() => setCopiedDiff(false), 1800);
+    try {
+      await navigator.clipboard.writeText(samplePrDiff);
+      setCopiedDiff(true);
+      setTimeout(() => setCopiedDiff(false), 1800);
+    } catch {
+      // Clipboard API unavailable or permission denied
+    }
   };
 
   const handleCopyLocalApply = async () => {
-    await navigator.clipboard.writeText(oneLineApplyCommand);
-    setCopiedApply(true);
-    setTimeout(() => setCopiedApply(false), 2000);
+    try {
+      await navigator.clipboard.writeText(oneLineApplyCommand);
+      setCopiedApply(true);
+      setTimeout(() => setCopiedApply(false), 2000);
+    } catch {
+      // Clipboard API unavailable or permission denied
+    }
   };
 
   const handleOpenPr = async (e: React.FormEvent) => {
@@ -291,9 +331,21 @@ export function PrStudio({
         }),
       });
 
-      const data = await res.json();
+      const data = (await res.json().catch(() => null)) as
+        | (GeneratePrResponse & { error?: string })
+        | { error?: string }
+        | null;
       if (!res.ok) {
-        setPrError(data.error || "Failed to open GitHub Pull Request.");
+        setPrError(
+          data?.error ||
+            (res.status >= 500
+              ? `Server error (${res.status}) while opening Pull Request. Please try again.`
+              : "Failed to open GitHub Pull Request.")
+        );
+        return;
+      }
+      if (!data || !("prUrl" in data)) {
+        setPrError("Unexpected response while creating the Pull Request.");
         return;
       }
       setPrResult(data as GeneratePrResponse);
@@ -307,7 +359,7 @@ export function PrStudio({
   const showEmptyInvite = !scan && !manualMode;
 
   return (
-    <section id="pr-studio" className="scroll-mt-20">
+    <section id="pr-studio" className="scroll-mt-24">
       <div className="surface-card rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -467,12 +519,12 @@ export function PrStudio({
                   ].map((item) => (
                     <li
                       key={item.path}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.05] bg-[#060911]/80 px-3 py-2"
+                      className="flex flex-col gap-0.5 rounded-lg border border-white/[0.05] bg-[#060911]/80 px-3 py-2"
                     >
-                      <span className="truncate text-emerald-300">
+                      <span className="break-all text-emerald-300">
                         {item.path}
                       </span>
-                      <span className="shrink-0 font-sans text-[11px] text-slate-400">
+                      <span className="font-sans text-[11px] text-slate-400">
                         {item.note}
                       </span>
                     </li>
@@ -528,7 +580,7 @@ export function PrStudio({
                                 : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                             }`}
                           >
-                            <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex min-w-0 items-center gap-2">
                               {file.language === "tsx" ? (
                                 <FileCode2
                                   className={`h-3.5 w-3.5 shrink-0 ${
@@ -542,15 +594,15 @@ export function PrStudio({
                                   }`}
                                 />
                               )}
-                              <div className="min-w-0">
-                                <p className="truncate font-mono text-[11px] font-medium">
+                              <span className="block min-w-0">
+                                <span className="block truncate font-mono text-[11px] font-medium">
                                   {getFileName(file.path)}
-                                </p>
-                                <p className="truncate font-mono text-[10px] text-slate-500">
+                                </span>
+                                <span className="block truncate font-mono text-[10px] text-slate-500">
                                   {getFileDirectory(file.path)}
-                                </p>
-                              </div>
-                            </div>
+                                </span>
+                              </span>
+                            </span>
                             <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
                               {getFileBadge(file.language)}
                             </span>
@@ -566,17 +618,17 @@ export function PrStudio({
                             : "border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-300/90 hover:border-emerald-500/35 hover:bg-emerald-500/10"
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex min-w-0 items-center gap-2">
                           <FileDiff className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                          <div className="min-w-0">
-                            <p className="truncate font-mono text-[11px] font-semibold">
+                          <span className="block min-w-0">
+                            <span className="block truncate font-mono text-[11px] font-semibold">
                               PR Diff
-                            </p>
-                            <p className="truncate font-mono text-[10px] text-slate-400">
+                            </span>
+                            <span className="block truncate font-mono text-[10px] text-slate-400">
                               Unified {generatedFiles.length}-file patch
-                            </p>
-                          </div>
-                        </div>
+                            </span>
+                          </span>
+                        </span>
                         <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
                           DIFF
                         </span>
@@ -590,7 +642,7 @@ export function PrStudio({
                     <div
                       role="tablist"
                       aria-label="Generated files and PR diff"
-                      className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#090E1A]/90 px-2.5 pt-2"
+                      className="flex flex-wrap items-center gap-1 border-b border-white/[0.08] bg-[#090E1A]/90 px-2.5 pt-2"
                     >
                       {generatedFiles.map((file, idx) => {
                         const isActive = previewMode === "file" && safeIndex === idx;
@@ -873,6 +925,7 @@ export function PrStudio({
                     </label>
                     <input
                       type="password"
+                      autoComplete="off"
                       value={githubToken}
                       onChange={(e) => setGithubToken(e.target.value)}
                       placeholder="ghp_... or github_pat_..."

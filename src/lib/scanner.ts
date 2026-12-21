@@ -18,6 +18,47 @@ import { deriveBrandNameFromDomain, safeJsonParse } from "@/lib/utils";
 import { getLearnedBenchmarkInsights } from "@/lib/learning";
 
 const FETCH_TIMEOUT_MS = 8000;
+const MAX_FETCH_CHARS = 1_500_000;
+
+async function readResponseTextCapped(
+  res: Response,
+  maxChars = MAX_FETCH_CHARS
+): Promise<string> {
+  if (!res.body) {
+    const raw = await res.text();
+    return raw.length > maxChars ? raw.slice(0, maxChars) : raw;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let result = "";
+  let truncated = false;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      result += decoder.decode(value, { stream: true });
+      if (result.length >= maxChars) {
+        truncated = true;
+        result = result.slice(0, maxChars);
+        break;
+      }
+    }
+    if (!truncated) {
+      result += decoder.decode();
+      if (result.length > maxChars) {
+        result = result.slice(0, maxChars);
+      }
+    } else {
+      await reader.cancel().catch(() => {});
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return result;
+}
 
 async function fetchWithTimeout(
   url: string,
@@ -55,7 +96,7 @@ async function fetchTextSafe(
       },
       timeoutMs
     );
-    const text = await res.text();
+    const text = await readResponseTextCapped(res, MAX_FETCH_CHARS);
     return { ok: res.ok, status: res.status, text };
   } catch {
     return { ok: false, status: 0, text: "" };
@@ -69,6 +110,7 @@ function parseRobotsForBot(robotsTxt: string, botName: string): BotAccessStatus 
   const target = botName.toLowerCase();
 
   let currentAgents: string[] = [];
+  let sawDirective = false;
   let specificStatus: BotAccessStatus | null = null;
   let wildcardStatus: BotAccessStatus | null = null;
 
@@ -76,6 +118,7 @@ function parseRobotsForBot(robotsTxt: string, botName: string): BotAccessStatus 
     const line = rawLine.replace(/#.*$/, "").trim();
     if (!line) {
       currentAgents = [];
+      sawDirective = false;
       continue;
     }
 
@@ -86,11 +129,16 @@ function parseRobotsForBot(robotsTxt: string, botName: string): BotAccessStatus 
     const value = line.slice(colonIdx + 1).trim();
 
     if (directive === "user-agent") {
+      if (sawDirective) {
+        currentAgents = [];
+        sawDirective = false;
+      }
       currentAgents.push(value.toLowerCase());
       continue;
     }
 
     if (directive === "disallow" || directive === "allow") {
+      sawDirective = true;
       const isSpecific = currentAgents.includes(target);
       const isWildcard = currentAgents.includes("*");
       if (!isSpecific && !isWildcard) continue;
@@ -1221,11 +1269,22 @@ async function checkPromptsWithTavily(
   const apiKey = process.env.TAVILY_API_KEY;
   const brandLower = profile.brand_name.toLowerCase();
   const domainLower = domain.toLowerCase();
+  const escapedBrand = brandLower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const shortBrandRegex =
+    brandLower.length > 0 && brandLower.length <= 5
+      ? new RegExp(`\\b${escapedBrand}\\b`, "i")
+      : null;
+  const matchesBrand = (text: string): boolean => {
+    if (!brandLower) return false;
+    return shortBrandRegex
+      ? shortBrandRegex.test(text)
+      : text.toLowerCase().includes(brandLower);
+  };
 
   if (!apiKey) {
     const seed = crypto.createHash("sha256").update(domainLower).digest()[0] ?? 42;
     const items: PromptAuditItem[] = profile.prompts.map((p, idx) => {
-      const isBranded = p.prompt.toLowerCase().includes(brandLower);
+      const isBranded = matchesBrand(p.prompt);
       const cited = isBranded || (seed + idx * 7) % 3 === 0;
       const competitor =
         profile.competitors[idx % profile.competitors.length] || "Category Leader";
@@ -1307,7 +1366,7 @@ async function checkPromptsWithTavily(
 
       const cited =
         combinedText.includes(domainLower) ||
-        (brandLower.length >= 3 && combinedText.includes(brandLower));
+        (brandLower.length >= 3 && matchesBrand(combinedText));
 
       let competitorStole: string | null = null;
       if (!cited) {
@@ -1417,9 +1476,16 @@ function parseMonidResponse(
         ? String(rec.channelTitle || rec.channel)
         : undefined;
 
+    const baseOrigin =
+      source === "reddit" ? "https://reddit.com" : "https://youtube.com";
+    const resolvedUrl =
+      url.startsWith("http://") || url.startsWith("https://")
+        ? url
+        : `${baseOrigin}${url.startsWith("/") ? "" : "/"}${url}`;
+
     return {
       title,
-      url: url.startsWith("http") ? url : `https://reddit.com${url}`,
+      url: resolvedUrl,
       source,
       meta,
     };
