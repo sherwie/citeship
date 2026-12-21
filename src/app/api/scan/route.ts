@@ -109,15 +109,27 @@ export async function POST(request: Request) {
         if (!insertWithPayloadError) {
           result.dataSources.supabaseLogged = true;
         } else {
+          console.error(
+            "[POST /api/scan] Supabase insert with scan_payload failed:",
+            insertWithPayloadError.code,
+            insertWithPayloadError.message
+          );
           // Fallback for schemas that have not added scan_payload yet
           const { error: fallbackInsertError } = await supabase
             .from("scans")
             .insert(baseRow);
           if (!fallbackInsertError) {
             result.dataSources.supabaseLogged = true;
+          } else {
+            console.error(
+              "[POST /api/scan] Supabase fallback insert failed:",
+              fallbackInsertError.code,
+              fallbackInsertError.message
+            );
           }
         }
-      } catch {
+      } catch (dbErr) {
+        console.error("[POST /api/scan] Supabase exception:", dbErr);
         // Non-blocking: never fail a scan due to analytics DB logging
       }
     }

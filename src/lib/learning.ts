@@ -45,6 +45,7 @@ export interface DailyLearningSummary {
   topCitedDomains: Array<{ domain: string; visibilityScore: number }>;
   insights: string[];
   storedInSupabase: boolean;
+  supabaseError?: string;
 }
 
 export interface ScanInsightInput {
@@ -293,6 +294,29 @@ export async function runDailyLearningCycle(): Promise<DailyLearningSummary> {
         .select("id", { count: "exact", head: true })
         .gte("created_at", thirtyDaysAgoIso),
     ]);
+
+    if (scansResponse.error) {
+      console.error(
+        "[runDailyLearningCycle] Supabase scans query error:",
+        scansResponse.error.code,
+        scansResponse.error.message
+      );
+      const insights = buildDailyInsightsList(fallbackSignals, 0, 0);
+      return {
+        ok: true,
+        mode: "empirical_baseline",
+        snapshotDate,
+        sampleScans: 0,
+        samplePrRuns: 0,
+        avgVisibilityScore: 0,
+        signals: fallbackSignals,
+        pointLifts: { ...DEFAULT_POINT_LIFTS },
+        topCitedDomains: [],
+        insights,
+        storedInSupabase: false,
+        supabaseError: `${scansResponse.error.code || "ERR"}: ${scansResponse.error.message}`,
+      };
+    }
 
     const scanRows = (
       Array.isArray(scansResponse.data) ? scansResponse.data : []
