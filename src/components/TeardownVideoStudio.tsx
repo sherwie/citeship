@@ -1572,10 +1572,10 @@ export function TeardownVideoStudio({
   teardownUrl,
 }: TeardownVideoStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const previewRafRef = useRef<number | null>(null);
+  const exportRafRef = useRef<number | null>(null);
   const exportFinishTimerRef = useRef<number | null>(null);
-  const revokeTimersRef = useRef<number[]>([]);
-  const activeUrlsRef = useRef<string[]>([]);
+  const activeExportUrlRef = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cancelExportRef = useRef(false);
@@ -1591,6 +1591,13 @@ export function TeardownVideoStudio({
   const [exportProgress, setExportProgress] = useState(0);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [exportedVideo, setExportedVideo] = useState<{
+    url: string;
+    fileName: string;
+    sizeLabel: string;
+    format: string;
+  } | null>(null);
+  const [showRecordedPreview, setShowRecordedPreview] = useState(false);
   const [supportedFormatLabel, setSupportedFormatLabel] = useState<string>("MP4 / WebM");
 
   const sceneData = useMemo<DerivedSceneData>(() => {
@@ -1687,10 +1694,17 @@ export function TeardownVideoStudio({
     }
   }, []);
 
-  const stopLoop = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+  const stopPreviewLoop = useCallback(() => {
+    if (previewRafRef.current !== null) {
+      cancelAnimationFrame(previewRafRef.current);
+      previewRafRef.current = null;
+    }
+  }, []);
+
+  const stopExportLoop = useCallback(() => {
+    if (exportRafRef.current !== null) {
+      cancelAnimationFrame(exportRafRef.current);
+      exportRafRef.current = null;
     }
   }, []);
 
@@ -1709,12 +1723,14 @@ export function TeardownVideoStudio({
     renderVideoFrame(ctx, sceneDataRef.current, timeSec);
   }, []);
 
-  // Preview playback loop
+  // Preview playback loop (strictly isolated from exportRafRef)
   useEffect(() => {
     isPlayingRef.current = isPlaying;
     if (!isPlaying || isExporting) {
-      stopLoop();
-      drawAt(currentTimeRef.current);
+      stopPreviewLoop();
+      if (!isExportingRef.current) {
+        drawAt(currentTimeRef.current);
+      }
       return;
     }
 
@@ -1735,26 +1751,27 @@ export function TeardownVideoStudio({
       if (nextTime >= DURATION_SEC) {
         isPlayingRef.current = false;
         setIsPlaying(false);
-        rafRef.current = null;
+        previewRafRef.current = null;
         return;
       }
 
-      rafRef.current = requestAnimationFrame(tick);
+      previewRafRef.current = requestAnimationFrame(tick);
     };
 
     drawAt(currentTimeRef.current);
-    rafRef.current = requestAnimationFrame(tick);
+    previewRafRef.current = requestAnimationFrame(tick);
 
     return () => {
-      stopLoop();
+      stopPreviewLoop();
     };
-  }, [isPlaying, isExporting, drawAt, stopLoop]);
+  }, [isPlaying, isExporting, drawAt, stopPreviewLoop]);
 
   // Ensure unmount cleans up all animation frames, streams, timers, and blob URLs
   useEffect(() => {
     return () => {
       cancelExportRef.current = true;
-      stopLoop();
+      stopPreviewLoop();
+      stopExportLoop();
       if (exportFinishTimerRef.current !== null) {
         window.clearTimeout(exportFinishTimerRef.current);
         exportFinishTimerRef.current = null;
@@ -1768,12 +1785,12 @@ export function TeardownVideoStudio({
       }
       recorderRef.current = null;
       stopMediaTracks();
-      revokeTimersRef.current.forEach((id) => window.clearTimeout(id));
-      revokeTimersRef.current = [];
-      activeUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      activeUrlsRef.current = [];
+      if (activeExportUrlRef.current) {
+        URL.revokeObjectURL(activeExportUrlRef.current);
+        activeExportUrlRef.current = null;
+      }
     };
-  }, [stopLoop, stopMediaTracks]);
+  }, [stopPreviewLoop, stopExportLoop, stopMediaTracks]);
 
   const handleTogglePlay = () => {
     if (isExporting) return;
@@ -1802,7 +1819,7 @@ export function TeardownVideoStudio({
 
   const handleCancelExport = () => {
     cancelExportRef.current = true;
-    stopLoop();
+    stopExportLoop();
     if (exportFinishTimerRef.current !== null) {
       window.clearTimeout(exportFinishTimerRef.current);
       exportFinishTimerRef.current = null;
@@ -1826,6 +1843,13 @@ export function TeardownVideoStudio({
     if (isExportingRef.current) return;
     setExportError(null);
     setExportSuccess(null);
+    setShowRecordedPreview(false);
+
+    if (activeExportUrlRef.current) {
+      URL.revokeObjectURL(activeExportUrlRef.current);
+      activeExportUrlRef.current = null;
+    }
+    setExportedVideo(null);
 
     const canvas = canvasRef.current;
     if (!canvas) {
@@ -1843,7 +1867,8 @@ export function TeardownVideoStudio({
       return;
     }
 
-    stopLoop();
+    stopPreviewLoop();
+    stopExportLoop();
     isPlayingRef.current = false;
     setIsPlaying(false);
     cancelExportRef.current = false;
@@ -1887,7 +1912,7 @@ export function TeardownVideoStudio({
     recorderRef.current = recorder;
     isExportingRef.current = true;
     setIsExporting(true);
-    setExportProgress(0);
+    setExportProgress(1);
 
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) {
@@ -1897,7 +1922,7 @@ export function TeardownVideoStudio({
 
     recorder.onerror = () => {
       if (cancelExportRef.current) return;
-      stopLoop();
+      stopExportLoop();
       stopMediaTracks();
       recorderRef.current = null;
       isExportingRef.current = false;
@@ -1907,6 +1932,7 @@ export function TeardownVideoStudio({
     };
 
     recorder.onstop = () => {
+      stopExportLoop();
       stopMediaTracks();
       recorderRef.current = null;
       isExportingRef.current = false;
@@ -1925,27 +1951,35 @@ export function TeardownVideoStudio({
 
       const blob = new Blob(chunks, { type: finalMime });
       const url = URL.createObjectURL(blob);
-      activeUrlsRef.current.push(url);
+      activeExportUrlRef.current = url;
 
-      const safeDomain = scan.domain.replace(/[^a-zA-Z0-9.-]+/g, "-").replace(/^-+|-+$/g, "") || "site";
+      const safeDomain =
+        scan.domain.replace(/[^a-zA-Z0-9.-]+/g, "-").replace(/^-+|-+$/g, "") || "site";
       const fileName = `citemerge-teardown-${safeDomain}.${finalExt}`;
+      const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
 
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      setExportedVideo({
+        url,
+        fileName,
+        sizeLabel: `${sizeMb} MB`,
+        format: finalExt.toUpperCase(),
+      });
 
-      const timerId = window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-        activeUrlsRef.current = activeUrlsRef.current.filter((u) => u !== url);
-        revokeTimersRef.current = revokeTimersRef.current.filter((id) => id !== timerId);
-      }, 5000);
-      revokeTimersRef.current.push(timerId);
+      // Attempt immediate download (works on Chrome/Firefox/Edge; Safari users also get the persistent Save button below)
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch {
+        // Persistent Save link below handles manual click cleanly
+      }
 
       setExportProgress(100);
-      setExportSuccess(`Exported ${fileName} (1280x720, ${FPS}fps)`);
+      setExportSuccess(`Ready: ${fileName} (${sizeMb} MB, 1280x720 ${FPS}fps)`);
     };
 
     // Draw first frame before starting recorder so t=0 is crisp
@@ -1954,14 +1988,18 @@ export function TeardownVideoStudio({
     drawAt(0);
 
     try {
-      recorder.start(250);
+      recorder.start(1000);
     } catch {
-      stopMediaTracks();
-      recorderRef.current = null;
-      isExportingRef.current = false;
-      setIsExporting(false);
-      setExportError("MediaRecorder failed to start. Try keeping this tab active and retrying.");
-      return;
+      try {
+        recorder.start();
+      } catch {
+        stopMediaTracks();
+        recorderRef.current = null;
+        isExportingRef.current = false;
+        setIsExporting(false);
+        setExportError("MediaRecorder failed to start. Try keeping this tab active and retrying.");
+        return;
+      }
     }
 
     const startTime = performance.now();
@@ -1974,7 +2012,7 @@ export function TeardownVideoStudio({
       currentTimeRef.current = elapsed;
       drawAt(elapsed);
 
-      const pct = Math.min(99, Math.round((elapsed / DURATION_SEC) * 100));
+      const pct = Math.min(99, Math.max(1, Math.round((elapsed / DURATION_SEC) * 100)));
       if (pct !== lastPctUpdate) {
         lastPctUpdate = pct;
         setExportProgress(pct);
@@ -1984,20 +2022,31 @@ export function TeardownVideoStudio({
       if (elapsed >= DURATION_SEC) {
         // Hold final closing frame briefly so encoder flushes the CTA cleanly
         drawAt(DURATION_SEC);
-        rafRef.current = null;
+        exportRafRef.current = null;
         exportFinishTimerRef.current = window.setTimeout(() => {
           exportFinishTimerRef.current = null;
-          if (!cancelExportRef.current && recorderRef.current && recorderRef.current.state !== "inactive") {
+          if (
+            !cancelExportRef.current &&
+            recorderRef.current &&
+            recorderRef.current.state !== "inactive"
+          ) {
+            try {
+              if (typeof recorderRef.current.requestData === "function") {
+                recorderRef.current.requestData();
+              }
+            } catch {
+              // Ignore optional requestData failure
+            }
             recorderRef.current.stop();
           }
-        }, 180);
+        }, 250);
         return;
       }
 
-      rafRef.current = requestAnimationFrame(renderExportTick);
+      exportRafRef.current = requestAnimationFrame(renderExportTick);
     };
 
-    rafRef.current = requestAnimationFrame(renderExportTick);
+    exportRafRef.current = requestAnimationFrame(renderExportTick);
   };
 
   const activeSceneIdx = getActiveSceneIndex(currentTime);
@@ -2192,10 +2241,42 @@ export function TeardownVideoStudio({
         </div>
       )}
 
-      {exportSuccess && !isExporting && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5 text-xs text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-          <span>{exportSuccess}</span>
+      {exportSuccess && exportedVideo && !isExporting && (
+        <div className="mt-3 space-y-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-emerald-200">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="font-medium">{exportSuccess}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRecordedPreview((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0C1220] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
+              >
+                <Play className="h-3.5 w-3.5 text-emerald-400" />
+                {showRecordedPreview ? "Hide Video File" : "Verify Video File"}
+              </button>
+              <a
+                href={exportedVideo.url}
+                download={exportedVideo.fileName}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Save {exportedVideo.format} ({exportedVideo.sizeLabel})
+              </a>
+            </div>
+          </div>
+
+          {showRecordedPreview && (
+            <video
+              src={exportedVideo.url}
+              controls
+              playsInline
+              className="w-full rounded-lg border border-white/10 bg-black"
+              style={{ aspectRatio: "16 / 9" }}
+            />
+          )}
         </div>
       )}
     </div>

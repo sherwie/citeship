@@ -2,6 +2,11 @@
 
 This memory file tracks what works across product design, AEO/GEO engineering, B2B positioning, and outbound conversion so every iteration compounds.
 
+## 2026-12-21: Critical Post-Mortem on TeardownVideoStudio Export Bug
+- **Root Cause #1 (Shared `rafRef` Race Condition)**: `TeardownVideoStudio.tsx` shared a single `rafRef` between the preview playback `useEffect` and `handleExportVideo()`. Calling `setIsExporting(true)` triggered the preview `useEffect`, which called `stopLoop()` and immediately killed `renderExportTick` on Frame 0 so export froze at 0% forever. **Rule**: Always isolate `previewRafRef` and `exportRafRef` completely.
+- **Root Cause #2 (Safari Async `link.click()` Block)**: macOS Safari blocks programmatic `link.click()` inside async callbacks like `recorder.onstop` (24 seconds after the user gesture). **Rule**: Keep the exported Blob URL alive in state and ALWAYS render a persistent native `<a href={url} download={fileName}>Save MP4/WebM</a>` button plus an inline `<video controls>` verifier right below the canvas.
+- **QA Rule**: Never declare a browser-side feature "ready" from `tsc`, `lint`, and `curl` alone. Always trace React effect lifecycles and Safari user-gesture download restrictions.
+
 ## 2026-12-19 (Night): 2026/2027 Empirical Market & Competitor Research Learnings
 - **Market Window Confirmed**: Pure-play GEO trackers consolidated heavily in 2026 (Profound at $36K/yr enterprise-only, Semrush acquired by Adobe for $1.9B, AthenaHQ by Bloomreach, Otterly by team.blue, Scrunch by Sitecore). A real **$1,500-$3,000 fixed-outcome vacuum** exists for seed-to-Series B SaaS teams tired of monitoring-only dashboards.
 - **Direct PR Rivals to Beat**: Attensira ($129-$699/mo) and Seology.ai ($0-$99/mo) now open technical PRs. CiteMerge must NEVER compete on `llms.txt` + boilerplate JSON-LD alone (empirically weak in 2026 Ahrefs/SE Ranking studies).
